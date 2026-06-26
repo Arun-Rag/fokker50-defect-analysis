@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fokker 50 — Component Removal / CC Cross-Check Analyzer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root{
+    --bg:#0f1720; --panel:#16212e; --panel2:#1d2a3a; --line:#2a3a4e;
+    --ink:#e7eef6; --muted:#90a4b8; --accent:#3da9fc; --accent2:#1f6feb;
+    --ok:#2ecc71; --warn:#f5a623; --bad:#ff5d5d; --chip:#22303f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
+  header{background:linear-gradient(90deg,#0d2a4a,#123a63);padding:18px 0;border-bottom:1px solid var(--line)}
+  .hwrap{width:96%;max-width:2240px;margin:0 auto;padding:0 26px}
+  header h1{margin:0;font-size:20px;letter-spacing:.2px}
+  header p{margin:4px 0 0;color:#bcd4ec;font-size:12.5px}
+  .wrap{width:96%;max-width:2240px;margin:0 auto;padding:18px 26px 60px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:18px}
+  .card h2{margin:0 0 4px;font-size:15px}
+  .card .hint{color:var(--muted);font-size:12.5px;margin:0 0 12px}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+  .row .fld{display:flex;flex-direction:column;gap:3px}
+  label{font-size:11.5px;color:var(--muted)}
+  input,select,textarea{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:7px 9px;font-size:13px;font-family:inherit}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+  button{cursor:pointer;border:none;border-radius:7px;padding:8px 14px;font-size:13px;font-weight:600;background:var(--accent2);color:#fff}
+  button:hover{filter:brightness(1.1)}
+  button.ghost{background:var(--chip);color:var(--ink);border:1px solid var(--line)}
+  button.danger{background:#7a2330}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{border:1px solid var(--line);padding:6px 7px;text-align:left;vertical-align:top}
+  th{background:var(--panel2);position:sticky;top:0;font-size:11.5px;color:#cfe0f0}
+  td input,td select{width:100%;padding:4px 5px;font-size:12px}
+  .tblscroll{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:12px 14px}
+  .kpi .v{font-size:24px;font-weight:700}
+  .kpi .l{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .kpi.bad .v{color:var(--bad)} .kpi.warn .v{color:var(--warn)} .kpi.ok .v{color:var(--ok)}
+  .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700}
+  .b-bad{background:rgba(255,93,93,.15);color:var(--bad)}
+  .b-warn{background:rgba(245,166,35,.15);color:var(--warn)}
+  .b-ok{background:rgba(46,204,113,.15);color:var(--ok)}
+  .b-info{background:rgba(61,169,252,.15);color:var(--accent)}
+  .event{border:1px solid var(--line);border-radius:9px;padding:12px 14px;margin-bottom:12px;background:var(--panel2)}
+  .event h4{margin:0 0 6px;font-size:13.5px}
+  .event ul{margin:6px 0 0;padding-left:18px}
+  .event li{margin:2px 0}
+  .rec{border-left:3px solid var(--accent);padding:8px 12px;margin:8px 0;background:var(--panel2);border-radius:0 7px 7px 0}
+  .muted{color:var(--muted)}
+  .tag{font-family:monospace;background:var(--chip);padding:1px 6px;border-radius:5px;font-size:11.5px}
+  details{margin-top:8px}
+  summary{cursor:pointer;color:var(--accent);font-size:12.5px}
+  .docpanel{border:1px dashed var(--accent);border-radius:8px;padding:8px 10px;margin-top:8px;background:rgba(61,169,252,.06)}
+  .docpanel .docbody{margin-top:8px}
+  .markbox{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
+  .tabs{display:flex;gap:8px;margin-bottom:16px}
+  .tab{background:var(--chip);color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:9px 18px;font-weight:600}
+  .tab.active{background:var(--accent2);color:#fff;border-color:var(--accent2)}
+  .chatlog{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--panel2);margin-bottom:8px;display:none}
+  .chatlog.has{display:block}
+  .msg{margin:7px 0;display:flex}
+  .msg.u{justify-content:flex-end}
+  .msg .b{padding:7px 11px;border-radius:11px;font-size:13px;line-height:1.45}
+  .msg.u .b{background:var(--accent2);color:#fff;border-bottom-right-radius:3px;max-width:80%}
+  .msg.a .b{background:var(--chip);color:var(--ink);border-bottom-left-radius:3px;max-width:97%;overflow-x:auto}
+  .msg.a .b table{font-size:12px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg-b{background:var(--chip);color:var(--muted);border:none;border-radius:0;padding:8px 14px;font-weight:600;font-size:13px}
+  .seg-b.active{background:var(--accent2);color:#fff}
+  .chartbox{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:12px;height:300px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:880px){.grid2{grid-template-columns:1fr}}
+  .pillrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .note{font-size:11.5px;color:var(--muted);font-style:italic}
+  textarea.prompt{width:100%;height:200px;font-family:monospace;font-size:11.5px}
+  .legend{font-size:11.5px;color:var(--muted);margin-top:6px}
+  @media print{header,.no-print{display:none}body{background:#fff;color:#000}.card{border-color:#ccc}}
+</style>
+</head>
+<body>
+<header>
+  <div class="hwrap">
+    <h1>Fokker 50 — Component Removal / CC Cross-Check Analyzer</h1>
+    <p>Cross-checks multiple Component Change (CC) records within an ATA to flag unnecessary / No-Fault-Found removals, shotgun troubleshooting, root-cause attribution, recurrence trends, FH/CY and reliability recommendations.</p>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="tabs no-print">
+    <button id="tabAnalyzer" class="tab active" onclick="showView('analyzer')">Analyzer</button>
+    <button id="tabRegister" class="tab" onclick="showView('register')">Unnecessary-removal register <span id="tabRegCount"></span></button>
+  </div>
+
+  <div id="viewAnalyzer">
+
+  <!-- INTAKE -->
+  <div class="card no-print">
+    <h2>1 · Load removal records</h2>
+    <p class="hint">One row per component removal (one CC). Use <b>Upload CC PDFs (bulk)</b> to select all your Amapola removal-report PDFs at once — they're auto-parsed (A/C, date, ATA, component, P/N, S/N, position, removal reason, CC#). The removal report does <b>not</b> contain the shop finding, so add NFF / confirmed-failed in the "Shop finding" column where you have it (from the workshop report) — that field sharpens the unnecessary-removal detection. Data is saved in your browser automatically.</p>
+    <div class="toolbar">
+      <button onclick="addRow()">+ Add row</button>
+      <button class="ghost" onclick="loadSample()">Load sample data</button>
+      <button class="ghost" onclick="document.getElementById('csvIn').click()">Import CSV</button>
+      <input type="file" id="csvIn" accept=".csv" style="display:none" onchange="importCSV(this)">
+      <button class="ghost" onclick="exportCSV()">Export CSV</button>
+      <button class="ghost" onclick="document.getElementById('shopIn').click()">Import shop findings (CSV)</button>
+      <input type="file" id="shopIn" accept=".csv" style="display:none" onchange="importShopFindings(this)">
+      <button onclick="document.getElementById('pdfBulk').click()" style="background:#1f8a52">⬆ Upload CC PDFs (bulk)</button>
+      <input type="file" id="pdfBulk" accept=".pdf" multiple style="display:none" onchange="bulkUpload(this)">
+      <button class="ghost" onclick="document.getElementById('pdfIn').click()">Read one CC (text)</button>
+      <input type="file" id="pdfIn" accept=".pdf" style="display:none" onchange="readPDF(this)">
+      <button class="danger" onclick="clearAll()">Clear all</button>
+    </div>
+    <div class="tblscroll">
+      <table id="dataTbl">
+        <thead><tr>
+          <th>A/C reg</th><th>Removal date</th><th>ATA</th><th>Component (removed)</th><th>P/N off</th><th>S/N off</th>
+          <th>P/N on</th><th>S/N on</th><th>Position</th><th>Defect no.</th><th>Removal reason</th><th>Defect description</th><th>Removal type</th>
+          <th>Time on wing (FH)</th><th>Cycles (CY)</th><th>Shop finding / action</th><th>Finding (set)</th><th>CC #</th><th></th>
+        </tr></thead>
+        <tbody id="dataBody"></tbody>
+      </table>
+    </div>
+    <div id="pdfText" class="note" style="margin-top:8px"></div>
+  </div>
+
+  <!-- SETTINGS -->
+  <!-- REFERENCE DOCS -->
+  <div class="card no-print">
+    <h2>2 · Reference documents (AMM / IPC / FIM) — optional</h2>
+    <p class="hint"><b>Reusable reference library — paste once, kept forever.</b> Copy AMM / IPC / FIM / TSSM extracts from MyFokkerFleet (you log in there yourself) for the ATA chapters you work on, and paste them here. Unlike the removal records, this library <b>persists across sessions</b>, so you build it up gradually and never re-paste — it's automatically fed to the AI and the analysis every time. (Note: the tool can't log into MyFokker for you — that's a licensed portal; copy/paste or save-as-PDF is the way.)</p>
+    <div class="toolbar">
+      <button class="ghost" onclick="document.getElementById('refPdf').click()">Attach PDF(s)</button>
+      <input type="file" id="refPdf" accept=".pdf" multiple style="display:none" onchange="attachRefPDF(this)">
+      <button class="ghost" onclick="setRef('');var b=document.getElementById('refBox');if(b)b.value='';">Clear</button>
+    </div>
+    <textarea id="refBox" class="prompt" style="height:120px" oninput="setRef(this.value)" placeholder="Paste AMM / IPC / FIM / TSSM text for the ATA chapters being reviewed..."></textarea>
+  </div>
+
+  <div class="card no-print">
+    <h2>3 · Analysis parameters</h2>
+    <div class="row">
+      <div class="fld"><label>Same-event window (days)</label><input id="winDays" type="number" value="14" style="width:120px"></div>
+      <div class="fld"><label>Premature threshold (% of fleet avg FH for that component)</label><input id="prem" type="number" value="50" style="width:90px"></div>
+      <div class="fld"><label>ATA trend alert (removals per ATA in window)</label><input id="trendAlert" type="number" value="3" style="width:90px"></div>
+      <div class="fld"><label>&nbsp;</label><button onclick="runAnalysis()">▶ Run analysis</button></div>
+    </div>
+    <p class="legend">Same-event window groups removals on the same aircraft &amp; ATA that occur close together as one troubleshooting event. "Shop finding" keywords like <span class="tag">NFF</span>, <span class="tag">no fault</span>, <span class="tag">NDF</span>, <span class="tag">test ok</span>, <span class="tag">serviceable</span>, <span class="tag">within limits</span>, <span class="tag">CND</span> are read as No-Fault-Found; <span class="tag">confirmed</span>, <span class="tag">failed</span>, <span class="tag">u/s</span>, <span class="tag">defect found</span> as a confirmed failure.</p>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results" style="display:none">
+
+    <div class="card">
+      <h2>Summary</h2>
+      <p class="hint no-print">Tip: click any tile below to list the removals it counts.</p>
+      <div class="kpis" id="kpis"></div>
+      <div id="kpiDetail" style="margin-top:14px"></div>
+    </div>
+
+    <div class="card" id="dqCard" style="display:none">
+      <h2>Data quality &amp; review</h2>
+      <p class="hint">Precision depends on input quality. Resolve these before relying on the verdicts — set the Finding field, fill FH/CY, and fix any parse warnings.</p>
+      <div id="dqBody"></div>
+    </div>
+
+    <div class="card">
+      <h2>Analysis map</h2>
+      <p class="hint">Visual overview — removals per system coloured by outcome, and the fault-resolution chains showing which change actually fixed each recurring symptom.</p>
+      <div id="mapBox" style="overflow-x:auto"></div>
+    </div>
+
+    <div class="card">
+      <h2>Unnecessary removals &amp; troubleshooting verdicts</h2>
+      <p class="hint">Each troubleshooting event is grouped and judged. Removals with no confirmed fault, or removed alongside the real failed part, are flagged — and each flagged item gets an <b>Attach AMM/IPC/FIM</b> panel: paste the manual extract from MyFokkerFleet for that component and click <b>Build Copilot deep-check prompt</b> for a per-item decision.</p>
+      <div id="events"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>Per-ATA reliability</h2>
+        <div class="tblscroll"><table id="ataTbl"><thead><tr>
+          <th>ATA</th><th>System</th><th>Removals</th><th>Confirmed</th><th>NFF</th><th>NFF %</th><th>Unnecessary</th><th>MTBUR (FH)</th><th>Status</th>
+        </tr></thead><tbody id="ataBody"></tbody></table></div>
+        <p class="legend">MTBUR = total time-on-wing of removed units in the ATA ÷ number of unscheduled removals (indicative; supply FH for all rows for accuracy).</p>
+      </div>
+      <div class="card">
+        <h2>Removal trend over time</h2>
+        <div class="chartbox"><canvas id="trendChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Fault-resolution chains (wrong-unit removals)</h2>
+      <p class="hint">Where the same symptom recurred and was finally cleared by changing a <b>different</b> component, the earlier changes were on a serviceable unit. This is how the tool proves "the EFIS was fine — the weather radar was the real fault", and explains why.</p>
+      <div id="chains"></div>
+    </div>
+
+    <div class="card">
+      <h2>Recurring &amp; repeat faults</h2>
+      <p class="hint">A fault that comes back after a removal is the strongest sign the removal did not fix it (and was likely unnecessary).</p>
+      <div id="recur"></div>
+    </div>
+
+    <div class="card">
+      <h2>FH / CY evaluation</h2>
+      <div id="fhcy"></div>
+    </div>
+
+    <div class="card">
+      <h2>Reliability recommendations</h2>
+      <div id="recs"></div>
+    </div>
+
+    <div class="card no-print">
+      <h2>Analysis assistant (chat)</h2>
+      <p class="hint">Ask anything about this analysis. The assistant digs into the records and answers in detail — verdict, root cause, what actually fixed the fault, recurrence, and what to check next. It has all the analysis loaded and is always ready. <b>Optional:</b> add an AI key at the bottom to enable open-ended free-form answers.</p>
+      <div id="chatLog" class="chatlog"></div>
+      <div class="row">
+        <input id="chatQ" placeholder="Ask anything about the analysis, then press Enter..." style="flex:1;min-width:300px" onkeydown="if(event.key==='Enter')sendChat()">
+        <button onclick="sendChat()">Send</button>
+        <button class="ghost" onclick="clearChat()">Clear chat</button>
+      </div>
+      <details style="margin-top:10px">
+        <summary>AI key (optional — enables open-ended free-form answers)</summary>
+        <div class="docbody">
+          <p class="legend">Kept only in this browser, sent directly to the provider. With a key set, every question is answered by the live AI using the full analysis as context; without one, the assistant still answers every data / cross-check question directly.</p>
+          <div class="row">
+            <div class="fld"><label>Provider</label><select id="aiProv" onchange="saveAI()"><option value="azure">Azure OpenAI</option><option value="anthropic">Anthropic</option><option value="openai">OpenAI-compatible</option></select></div>
+            <div class="fld"><label>Model / deployment</label><input id="aiModel" placeholder="gpt-4o  (Azure = deployment name)" style="width:210px"></div>
+            <div class="fld"><label>API key</label><input id="aiKey" type="password" style="width:170px"></div>
+            <div class="fld"><label>Base URL / Azure endpoint</label><input id="aiBase" placeholder="https://YOURRESOURCE.openai.azure.com" style="width:240px"></div>
+            <div class="fld"><label>Azure API version</label><input id="aiVer" placeholder="2024-06-01" style="width:150px"></div>
+          </div>
+          <p class="legend">Azure: ask your IT for the <b>endpoint</b> (https://&lt;resource&gt;.openai.azure.com), a <b>deployment name</b> (e.g. gpt-4o), an <b>API key</b>, and the <b>API version</b>. Note: browser access needs CORS allowed on the resource (or an API-Management proxy) — if it's blocked, that points to hosting the tool.</p>
+        </div>
+      </details>
+    </div>
+
+    <div class="card no-print">
+      <h2>Export report</h2>
+      <p class="hint">Print or save the whole analysis — summary, map, fault chains, recommendations and register — as a PDF.</p>
+      <button class="ghost" onclick="window.print()">Print / Save report as PDF</button>
+    </div>
+
+  </div>
+  </div><!-- /viewAnalyzer -->
+
+  <div id="viewRegister" style="display:none">
+    <div class="card">
+      <h2>Unnecessary-removal register</h2>
+      <p class="hint">Standing log of every removal you confirmed as removed-by-mistake (via the "Confirm removed-by-mistake" button on a flagged item in the Analyzer). It is saved in your browser and kept across sessions — this in-app table is the tracker; CSV export is only if you want a copy elsewhere.</p>
+      <div class="toolbar no-print"><button class="ghost" onclick="exportRegister()">Export CSV</button></div>
+      <div id="regCount" class="muted" style="margin-bottom:8px"></div>
+      <div class="tblscroll"><table><thead><tr>
+        <th>CC #</th><th>Defect #</th><th>A/C</th><th>ATA</th><th>Component</th><th>P/N</th><th>S/N</th><th>Removal reason</th><th>Why unnecessary / verdict</th><th>Date</th><th>Source</th><th class="no-print"></th>
+      </tr></thead><tbody id="regBody"></tbody></table></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLS = ["ac","date","ata","comp","pnoff","snoff","pnon","snon","pos","defectno","reason","defectdesc","type","fh","cy","shop","finding","ref"];
+const FINDINGS=["","Confirmed failure","No Fault Found (NFF)","Serviceable / within limits","Pending"];
+const ATADICT={"05":"Periodic Inspections","06":"Dimensions/Areas","11":"Placards/Markings","12":"Servicing","20":"Standard Practices Airframe","21":"Air Conditioning / Pressurization","22":"Auto Flight","23":"Communications","24":"Electrical Power","25":"Equipment / Furnishings","26":"Fire Protection","27":"Flight Controls","28":"Fuel","29":"Hydraulic Power","30":"Ice & Rain Protection","31":"Indicating / Recording","32":"Landing Gear","33":"Lights","34":"Navigation","35":"Oxygen","36":"Pneumatic","37":"Vacuum","38":"Water / Waste","45":"Central Maintenance System","46":"Information Systems","49":"APU","51":"Structures - Standard Practices","52":"Doors","53":"Fuselage","54":"Nacelles / Pylons","55":"Stabilizers","56":"Windows","57":"Wings","61":"Propellers","71":"Power Plant","72":"Engine (Turbine)","73":"Engine Fuel & Control","74":"Ignition","75":"Engine Air","76":"Engine Controls","77":"Engine Indicating","78":"Exhaust","79":"Oil","80":"Starting","83":"Accessory Gearboxes"};
+function ataName(a){return ATADICT[ataMaj(a)]||"";}
+const NFF = ["nff","no fault","no defect","ndf","test ok","tested ok","ops check ok","serviceable","within limit","within limits","could not duplicate","cnd","no defect found","ncf","fault not found","fnf","retest ok","rtok"];
+const FAIL = ["confirm","failed","failure","defect found","u/s","unserviceable","faulty","leak confirmed","cracked","worn","seized","short","open circuit","corrosion confirmed"];
+
+let rows = [];
+
+/* ---------- table ---------- */
+function blankRow(){return {ac:"",date:"",ata:"",comp:"",pnoff:"",snoff:"",pnon:"",snon:"",pos:"",defectno:"",reason:"",defectdesc:"",type:"Unscheduled",fh:"",cy:"",shop:"",finding:"",ref:"",ammref:""};}
+function addRow(data){rows.push(Object.assign(blankRow(),data||{}));render();save();}
+function delRow(i){rows.splice(i,1);render();save();}
+function render(){
+  const b=document.getElementById('dataBody');b.innerHTML="";
+  rows.forEach((r,i)=>{
+    const tr=document.createElement('tr');
+    const typeOpts=["Unscheduled","Troubleshooting","Serviceable","Scheduled","Convenience"].map(o=>`<option ${r.type===o?'selected':''}>${o}</option>`).join("");
+    tr.innerHTML=`
+      <td><input value="${esc(r.ac)}" oninput="up(${i},'ac',this.value)"></td>
+      <td><input type="date" value="${esc(r.date)}" oninput="up(${i},'date',this.value)"></td>
+      <td><input value="${esc(r.ata)}" oninput="up(${i},'ata',this.value)" placeholder="32-40"></td>
+      <td><input value="${esc(r.comp)}" oninput="up(${i},'comp',this.value)"></td>
+      <td><input value="${esc(r.pnoff)}" oninput="up(${i},'pnoff',this.value)"></td>
+      <td><input value="${esc(r.snoff)}" oninput="up(${i},'snoff',this.value)"></td>
+      <td><input value="${esc(r.pnon)}" oninput="up(${i},'pnon',this.value)"></td>
+      <td><input value="${esc(r.snon)}" oninput="up(${i},'snon',this.value)"></td>
+      <td><input value="${esc(r.pos)}" oninput="up(${i},'pos',this.value)"></td>
+      <td><input value="${esc(r.defectno)}" oninput="up(${i},'defectno',this.value)"></td>
+      <td><input value="${esc(r.reason)}" oninput="up(${i},'reason',this.value)"></td>
+      <td><input value="${esc(r.defectdesc)}" oninput="up(${i},'defectdesc',this.value)"></td>
+      <td><select onchange="up(${i},'type',this.value)">${typeOpts}</select></td>
+      <td><input type="number" value="${esc(r.fh)}" oninput="up(${i},'fh',this.value)"></td>
+      <td><input type="number" value="${esc(r.cy)}" oninput="up(${i},'cy',this.value)"></td>
+      <td><input value="${esc(r.shop)}" oninput="up(${i},'shop',this.value)" placeholder="NFF / confirmed..."></td>
+      <td><select onchange="up(${i},'finding',this.value)">${FINDINGS.map(o=>`<option ${r.finding===o?'selected':''}>${o}</option>`).join("")}</select></td>
+      <td><input value="${esc(r.ref)}" oninput="up(${i},'ref',this.value)"></td>
+      <td><button class="danger" style="padding:3px 8px" onclick="delRow(${i})">✕</button></td>`;
+    b.appendChild(tr);
+  });
+}
+function up(i,k,v){rows[i][k]=v;save();}
+function esc(s){return (s==null?"":String(s)).replace(/"/g,'&quot;').replace(/</g,'&lt;');}
+function clearAll(){if(confirm("Clear all rows?")){rows=[];render();save();document.getElementById('results').style.display='none';}}
+
+/* ---------- persistence ---------- */
+function save(){try{localStorage.setItem('f50rows',JSON.stringify(rows));}catch(e){}}
+function load(){try{const d=localStorage.getItem('f50rows');if(d)rows=JSON.parse(d);}catch(e){}}
+
+/* ---------- CSV ---------- */
+function exportCSV(){
+  const head=["A/C","Date","ATA","Component","PN_off","SN_off","PN_on","SN_on","Position","Defect_no","Removal_reason","Defect_desc","Type","FH","CY","Shop_finding","Finding","CC_no"];
+  const lines=[head.join(",")].concat(rows.map(r=>COLS.map(c=>csvCell(r[c])).join(",")));
+  dl(lines.join("\n"),"removals_export.csv");
+}
+function csvCell(s){s=(s==null?"":String(s));return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
+function importCSV(inp){
+  const f=inp.files[0];if(!f)return;const rd=new FileReader();
+  rd.onload=e=>{const lines=splitCSV(e.target.result);lines.slice(1).forEach(c=>{if(c.length<2)return;
+    addRowSilent({ac:c[0],date:normDate(c[1]),ata:c[2],comp:c[3],pnoff:c[4],snoff:c[5],pnon:c[6],snon:c[7],pos:c[8],defectno:c[9],reason:c[10],defectdesc:c[11],type:c[12]||"Unscheduled",fh:c[13],cy:c[14],shop:c[15],finding:c[16]||"",ref:c[17]});});
+    render();save();inp.value="";};
+  rd.readAsText(f);
+}
+function addRowSilent(d){rows.push(Object.assign(blankRow(),d));}
+function normFinding(s){s=(s||'').toLowerCase();
+  if(/confirm|fail|faulty|u\/s|unserv/.test(s))return 'Confirmed failure';
+  if(/nff|no fault|ndf|no defect|cnd|could not|fault not/.test(s))return 'No Fault Found (NFF)';
+  if(/serviceable|within limit|test ok|ops ok|satis/.test(s))return 'Serviceable / within limits';
+  if(/pending|await|wip/.test(s))return 'Pending';
+  return '';}
+function importShopFindings(inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();
+  rd.onload=e=>{const lines=splitCSV(e.target.result);if(!lines.length){inp.value='';return;}
+    const h=lines[0].map(s=>(s||'').toLowerCase());
+    const ci=h.findIndex(x=>/cc|ref/.test(x)), fi=h.findIndex(x=>/find|result|disposition/.test(x)), ni=h.findIndex(x=>/note|remark|shop/.test(x));
+    let n=0;
+    lines.slice(1).forEach(c=>{if(c.length<2)return;const ref=(c[ci>=0?ci:0]||'').trim();if(!ref)return;
+      const row=rows.find(r=>String(r.ref)===ref);if(!row)return;
+      const fv=(fi>=0?c[fi]:'').trim();const nf=normFinding(fv);if(nf)row.finding=nf;
+      if(ni>=0&&c[ni])row.shop=String(c[ni]).trim();n++;});
+    render();save();alert('Updated findings on '+n+' record(s) by CC number.');inp.value='';};
+  rd.readAsText(f);}
+function splitCSV(t){return t.trim().split(/\r?\n/).map(parseCSVLine);}
+function parseCSVLine(l){const o=[];let cur="",q=false;for(let i=0;i<l.length;i++){const ch=l[i];
+  if(q){if(ch=='"'){if(l[i+1]=='"'){cur+='"';i++;}else q=false;}else cur+=ch;}
+  else{if(ch=='"'){q=true;}else if(ch==','){o.push(cur);cur="";}else{cur+=ch;}}}o.push(cur);return o;}
+function normDate(s){if(!s)return"";const m=s.match(/(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];
+  const d=new Date(s);return isNaN(d)?"":d.toISOString().slice(0,10);}
+function dl(txt,name){const b=new Blob([txt],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();}
+
+/* ---------- PDF read aid ---------- */
+async function readPDF(inp){
+  const f=inp.files[0];if(!f)return;const box=document.getElementById('pdfText');box.textContent="Reading PDF…";
+  try{
+    const buf=await f.arrayBuffer();
+    pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const pdf=await pdfjsLib.getDocument({data:buf}).promise;let txt="";
+    for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);const c=await pg.getTextContent();txt+=c.items.map(it=>it.str).join(" ")+"\n";}
+    box.innerHTML='<b>Extracted text from '+esc(f.name)+'</b> — copy the relevant fields into a new row:<br><div style="max-height:160px;overflow:auto;white-space:pre-wrap;background:var(--panel2);padding:8px;border-radius:6px;margin-top:4px">'+esc(txt)+'</div>';
+  }catch(e){box.textContent="Could not read PDF: "+e.message;}
+  inp.value="";
+}
+
+/* ---------- bulk PDF upload + Amapola CC parser ---------- */
+async function extractText(file){
+  const buf=await file.arrayBuffer();
+  pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise;let txt="";
+  for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);const c=await pg.getTextContent();txt+=c.items.map(it=>it.str).join(" ")+"\n";}
+  return txt;
+}
+function sectn(t,s,e){const i=t.indexOf(s);if(i<0)return t;const j=e?t.indexOf(e,i):t.length;return t.slice(i,j<0?t.length:j);}
+function mm(re,t,g){const x=(t||"").match(re);return x?String(x[g||1]).trim():"";}
+function fmtAta(a){a=(a||"").replace(/\D/g,"");if(a.length>=4)return a.slice(0,2)+"-"+a.slice(2,4)+(a.length>4?"-"+a.slice(4,6):"");return a;}
+function ddmmyyyy(s){const x=(s||"").match(/(\d{2})\/(\d{2})\/(\d{4})/);return x?`${x[3]}-${x[2]}-${x[1]}`:"";}
+function fmtReg(s){s=(s||"").replace(/[^A-Z]/g,"");return s.length>=5?s.slice(0,2)+"-"+s.slice(2):s;}
+function typeFromReason(r){r=(r||"").toLowerCase();
+  if(/time|expire|calendar|hard ?time|scheduled|life|overhaul|on condition/.test(r))return"Scheduled";
+  if(/fault|defect|unserv|fail|snag|pirep|marep|trouble|leak|crack|inop|caution|warning|smell|noise/.test(r))return"Unscheduled";
+  return"Unscheduled";}
+function dueStatus(r){
+  const reason=(r.reason||'').toLowerCase();
+  if(r.type==='Scheduled'||/time|expire|calendar|hard ?time|life|overhaul|on condition|due/.test(reason))return"Period DUE — scheduled / life-limit reached";
+  return"Not a period item — unscheduled (defect-driven)";
+}
+function sliceFrom(t,start,ends){const i=t.indexOf(start);if(i<0)return"";let j=t.length;(ends||[]).forEach(e=>{const k=t.indexOf(e,i+start.length);if(k>=0&&k<j)j=k;});return t.slice(i,j);}
+function textBetween(block,startRe,endStrs){const m=(block||"").match(startRe);if(!m)return"";let i=m.index+m[0].length,j=block.length;(endStrs||[]).forEach(e=>{const k=block.indexOf(e,i);if(k>=0&&k<j)j=k;});return block.slice(i,j);}
+function clean(s){return (s||"").replace(/\s+/g," ").trim();}
+function pnLabel(block){return mm(/P\/n:?\s*([A-Za-z0-9][A-Za-z0-9\-]{2,})/,block);}
+function splitSN(merged,pn){merged=(merged||"").replace(/\s/g,'');pn=(pn||"").replace(/\s/g,'');
+  if(pn&&merged.length>pn.length&&merged.endsWith(pn))return{sn:merged.slice(0,-pn.length),pn:pn};
+  const m=merged.match(/^([0-9A-Za-z]+?)([0-9]{2,4}-[0-9A-Za-z\-]+)$/);
+  if(m)return{sn:m[1],pn:m[2]};
+  return{sn:merged,pn:pn};}
+function parseCC(text){
+  const hasRem=text.includes("REMOVED COMPONENT");
+  const hasInst=text.includes("INSTALLED COMPONENT");
+  const inst=hasInst?sliceFrom(text,"INSTALLED COMPONENT",["REMOVED COMPONENT","Part Time","REMOVAL INFORMATION","TASK","Performed By"]):"";
+  const rem =hasRem ?sliceFrom(text,"REMOVED COMPONENT",["TASK","Part Time","REMOVAL INFORMATION"]):"";
+  const info=sliceFrom(text,"REMOVAL INFORMATION",["Page"]);
+  const src =hasRem?rem:inst;
+  const r=blankRow();
+  r.ref   = mm(/(\d{3,7})\s*CC#/,text) || mm(/CC#:?\s*(\d{3,7})/,text);
+  r.date  = ddmmyyyy(mm(/(\d{2}\/\d{2}\/\d{4})\s*Date of (?:Removal|Installation)/,src)||mm(/Date of (?:Removal|Installation):?\s*(\d{2}\/\d{2}\/\d{4})/,src)||mm(/(\d{2}\/\d{2}\/\d{4})\s*Date of (?:Removal|Installation)/,text));
+  r.ac    = fmtReg(mm(/([A-Z]{4,7})\d{3,6}\s*MSN/,src)||mm(/([A-Z]{4,7})\d{3,6}\s*MSN/,text)||mm(/([A-Z]{4,7})\s*\d*\s*MSN/,text));
+  r.comp  = (mm(/([A-Za-z][A-Za-z0-9 ,.\/\(\)\-]+?)\s*Desc/,src)||"").replace(/\s+/g," ").trim();
+  r.ata   = fmtAta(mm(/(\d{6})\s*ATA/,src)||mm(/ATA:?\s*(\d{4,6})/,src));
+  r.pnon  = pnLabel(inst);
+  const instMerged=mm(/S\/n:?\s*([0-9A-Za-z\-]+)\s*P\/n/,inst)||mm(/S\/n:?\s*([0-9A-Za-z\-]+)/,inst);
+  r.snon  = splitSN(instMerged,r.pnon).sn;
+  if(hasRem){
+    const remMerged=mm(/S\/n:?\s*([0-9A-Za-z\-]+)\s*P\/n/,rem)||mm(/S\/n:?\s*([0-9A-Za-z\-]+)/,rem);
+    const sp=splitSN(remMerged,r.pnon);
+    r.snoff=sp.sn; r.pnoff=sp.pn||r.pnon||pnLabel(rem);
+  }
+  const zone=mm(/(\d{1,4})\s*Zone/,src), fin=mm(/(\d{1,4})\s*FIN/,src);
+  r.pos   = (zone?"Zone "+zone:"")+(fin?(zone?" / ":"")+"FIN "+fin:"");
+  const endsAfterReason=["Defect Description:","Defect Descr","Action:","Performed By","Modification","Forced Status","Page"];
+  r.reason= clean(textBetween(info,/Removal\s*reason:?/i,endsAfterReason));
+  r.defectdesc= clean(textBetween(info,/Defect Descr\w*:?/i,["Action:","Performed By","Page"]));
+  r.shop  = clean(textBetween(info,/Action:?/i,["Performed By","Page"]));
+  r.ammref= mm(/Doc:\s*([^\n]+?)(?:Log#|Origin|$)/i,text).replace(/\s+/g," ").trim();
+  const ordNum=mm(/(\d{5,7})\s*Order#/,text), ordType=mm(/Order#:?\s*([A-Z][A-Z\-]{0,5})\s*OrderType/,text);
+  r.defectno  = (/^DE/.test(ordType)&&ordNum)?("DE-"+ordNum):(mm(/Defect\s*(?:no|nr|#)\.?:?\s*([\w\-\/]+)/i,text)||"");
+  r.type  = classToType(removalClass(r));
+  return r;
+}
+async function bulkUpload(inp){
+  const files=[...inp.files];if(!files.length)return;
+  const box=document.getElementById('pdfText');
+  box.innerHTML="Parsing "+files.length+" file(s)…";
+  let ok=0,fail=[];const log=[];
+  for(const f of files){
+    try{
+      const txt=await extractText(f);
+      const r=parseCC(txt);
+      if(!r.ac&&!r.date&&!r.ata&&!r.ref){fail.push(f.name);log.push("⚠ "+f.name+" — format not recognised, skipped");continue;}
+      rows.push(r);ok++;
+      log.push("✓ "+f.name+" → "+(r.ac||"?")+" · CC "+(r.ref||"?")+" · ATA "+(r.ata||"?")+" · "+(r.comp||"?")+" · "+(r.type));
+    }catch(e){fail.push(f.name);log.push("✗ "+f.name+" — "+e.message);}
+  }
+  rows=rows.filter(r=>r.ac||r.date||r.ata||r.ref||r.comp||r.pnoff);
+  render();save();
+  box.innerHTML="<b>Imported "+ok+" of "+files.length+" CC file(s).</b> Review the table (add the shop finding for each — see note) then Run analysis.<br><div style='max-height:200px;overflow:auto;background:var(--panel2);padding:8px;border-radius:6px;margin-top:6px;font-size:11.5px'>"+log.map(esc).join("<br>")+"</div>";
+  inp.value="";
+}
+
+/* ---------- helpers ---------- */
+function isNFF(s){s=(s||"").toLowerCase();return NFF.some(k=>s.includes(k));}
+function isFail(s){s=(s||"").toLowerCase();return FAIL.some(k=>s.includes(k));}
+// explicit finding (set by engineer) takes priority over free-text shop/action keywords
+function findingOf(r){
+  if(r.finding==='Confirmed failure')return 'fail';
+  if(r.finding==='No Fault Found (NFF)'||r.finding==='Serviceable / within limits')return 'nff';
+  if(r.finding==='Pending')return '';
+  if(r.finding) return '';
+  return isFail(r.shop)?'fail':isNFF(r.shop)?'nff':'';
+}
+// data-integrity validation for one record
+function rowIssues(r){
+  const x=[];
+  if(!r.ata)x.push('ATA missing'); else if(!/^\d{2}/.test(r.ata))x.push('ATA format');
+  if(!r.comp)x.push('component missing');
+  if(r.type!=='Scheduled'&&!r.pnoff)x.push('P/N off missing');
+  if(!r.date||dayNum(r.date)===null)x.push('date missing/invalid');
+  if(!r.fh&&!r.cy)x.push('FH/CY not captured (needed for MTBUR/premature)');
+  if(removalClass(r)!=='serviceable'&&!r.finding&&!isFail(r.shop)&&!isNFF(r.shop))x.push('no shop finding set');
+  return x;
+}
+// classify the removal from reason + defect text
+function removalClass(r){
+  const t=((r.reason||'')+' '+(r.defectdesc||'')).toLowerCase();
+  if(/time expire|time-ex|calendar|hard ?time|life ?limit|overhaul|on condition|scheduled|time ex/.test(t))return'scheduled';
+  if(/serviceable|servicable|svcbl|\bse\/sv\b|\bs\/v\b|removed\s+in\s+s[ev]\b|in\s+s[ev]\s+cond|removed\s+s[ev]\b|robber|cannibal|loan return|return to lessor|for fitment|swap to/.test(t))return'serviceable';
+  if(/troubl?e?shoot|trouble\s*shoot|\bt\/s\b|for t\/?shoot|fault\s*find|f\/find|t\.shoot|for check|to check|investigat/.test(t))return'troubleshoot';
+  return'defect';
+}
+function classToType(c){return c==='scheduled'?'Scheduled':c==='serviceable'?'Serviceable':c==='troubleshoot'?'Troubleshooting':'Unscheduled';}
+// ---- symptom comparison for fault-resolution chains ----
+const STOP=new Set("the a an and or of to in on at is was for with not no now then than only unit units system fault failure error issue problem intermittent sometimes time times rh lh left right hand side no1 no2 nbr nr replaced removed repl replacement change changed defect description descr snag worn found action performed perf tst test ops check satis serviceable pilot info report removal".split(/\s+/));
+function symptomWords(r){
+  const t=(r.defectdesc||r.reason||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ');
+  return new Set(t.split(/\s+/).filter(w=>w.length>=3&&!STOP.has(w)));
+}
+function wordOverlap(a,b){let n=0;a.forEach(w=>{if(b.has(w))n++;});return n;}
+// group removals on the same aircraft that share a symptom (>=2 significant words) within a window
+function buildSymptomChains(items,winDays){
+  const byAc={};
+  items.forEach(it=>{const c=removalClass(it);if(c==='serviceable'||c==='scheduled')return;(byAc[it.ac]=byAc[it.ac]||[]).push(it);});
+  const chains=[];
+  Object.values(byAc).forEach(list=>{
+    const sw=list.map(symptomWords);const used=new Array(list.length).fill(false);
+    for(let i=0;i<list.length;i++){
+      if(used[i])continue;const group=[i];used[i]=true;
+      let added=true;
+      while(added){added=false;
+        for(let j=0;j<list.length;j++){
+          if(used[j])continue;
+          if(group.some(g=>ataMaj(list[g].ata)===ataMaj(list[j].ata)&&wordOverlap(sw[g],sw[j])>=2&&Math.abs((list[g]._d||0)-(list[j]._d||0))<=winDays)){group.push(j);used[j]=true;added=true;}
+        }
+      }
+      if(group.length>=2)chains.push(group.map(x=>list[x]).sort((a,b)=>(a._d||0)-(b._d||0)));
+    }
+  });
+  return chains;
+}
+function ataMaj(a){a=(a||"").trim();const m=a.match(/^(\d{1,2})/);return m?m[1].padStart(2,'0'):(a||"??");}
+function ataSub(a){a=(a||"").trim();const m=a.match(/^(\d{2})-?(\d{2})?/);return m?(m[1]+(m[2]?"-"+m[2]:"")):(a||"??");}
+function dayNum(d){const t=Date.parse(d);return isNaN(t)?null:Math.floor(t/86400000);}
+
+/* ---------- analysis ---------- */
+let chart=null;
+function runAnalysis(){
+  const valid=rows.map((r,i)=>({...r,_ri:i})).filter(r=>r.ac&&r.date&&r.ata);
+  if(valid.length<1){alert("Add at least one removal with A/C, date and ATA.");return;}
+  const win=+document.getElementById('winDays').value||14;
+  const premPct=+document.getElementById('prem').value||50;
+  const trendAlert=+document.getElementById('trendAlert').value||3;
+
+  // ---- cluster troubleshooting events: by defect/DE number first, else A/C + sub-ATA within window ----
+  const enr=valid.map(r=>({...r,_d:dayNum(r.date),_maj:ataMaj(r.ata),_sub:ataSub(r.ata)}));
+  const events=[];const byDef={};const noDef=[];
+  enr.forEach(r=>{
+    if(r.defectno){const k=r.ac+"|"+r.defectno;
+      if(!byDef[k]){byDef[k]={ac:r.ac,maj:r._maj,sub:r._sub,defect:r.defectno,items:[],lastD:r._d};events.push(byDef[k]);}
+      byDef[k].items.push(r);if(r._d!=null)byDef[k].lastD=Math.max(byDef[k].lastD==null?r._d:byDef[k].lastD,r._d);}
+    else noDef.push(r);
+  });
+  noDef.sort((a,b)=>(a.ac+a._sub).localeCompare(b.ac+b._sub)||((a._d||0)-(b._d||0)));
+  let cur=null;
+  noDef.forEach(r=>{
+    if(cur&&cur.ac===r.ac&&cur.sub===r._sub&&r._d!=null&&cur.lastD!=null&&(r._d-cur.lastD)<=win){cur.items.push(r);cur.lastD=r._d;}
+    else{cur={ac:r.ac,maj:r._maj,sub:r._sub,defect:"",items:[r],lastD:r._d};events.push(cur);}
+  });
+
+  // ---- verdicts (explicit finding takes priority; conservative — never "unnecessary" without evidence) ----
+  let nUnnec=0,nNFF=0,nConfirmed=0,nShotgun=0,nRepeat=0,nUnconf=0,nServ=0,nTshoot=0,nSched=0;
+  events.forEach(ev=>{
+    const active=ev.items.filter(x=>{const c=removalClass(x);return c!=='serviceable'&&c!=='scheduled';});   // serviceable & scheduled/time-expired removals excluded from fault logic
+    const conf=active.filter(x=>findingOf(x)==='fail');
+    const nff =active.filter(x=>findingOf(x)==='nff');
+    nNFF+=nff.length;nConfirmed+=conf.length;
+    const sameDay=new Set(active.map(x=>x._d)).size<active.length;
+    if(active.length>1&&sameDay){nShotgun++;active.forEach(x=>x._shotgun=true);}
+    ev.flags=[];
+    ev.items.forEach(it=>{
+      const klass=removalClass(it),f=findingOf(it);let v,cls;
+      if(klass==='serviceable'){v="Serviceable removal — serviceable/fleet return, not a fault (excluded from unnecessary analysis)";cls="b-info";nServ++;}
+      else if(klass==='scheduled'){v="Scheduled — life / time expired (planned removal, not a fault)";cls="b-ok";nSched++;}
+      else if(f==='fail'){v="Justified — confirmed failure";cls="b-ok";}
+      else if(conf.length>0&&f==='nff'){v="Unnecessary — removed alongside the real failed part (collateral)";cls="b-bad";nUnnec++;}
+      else if(conf.length>0&&f===''){v="Likely unnecessary — root cause was another part; no fault recorded here";cls="b-warn";nUnnec++;}
+      else if(f==='nff'){v=(klass==='troubleshoot'?"Unnecessary — troubleshooting removal, No Fault Found":"Unnecessary — No Fault Found");cls="b-bad";nUnnec++;}
+      else if(!it.shop&&!it.finding){v=(klass==='troubleshoot'?"Unconfirmed — troubleshooting removal, fault not yet confirmed (verify; unnecessary if NFF)":"Unconfirmed — no shop finding recorded");cls="b-warn";nUnconf++;}
+      else {v="Unconfirmed — no NFF/confirmed finding recorded";cls="b-warn";nUnconf++;}
+      if(klass==='troubleshoot')nTshoot++;
+      it._v=v;it._cls=cls;
+    });
+    if(conf.length===0&&active.length>1)ev.flags.push("No confirmed failure in this event — fault likely intermittent or in wiring/connectors/another system, not the LRUs replaced.");
+    if(conf.length>0&&nff.length>0)ev.flags.push("Root cause = "+conf.map(c=>c.comp+(c.pos?" ("+c.pos+")":"")).join(", ")+". Other removals in this event were collateral.");
+    if(active.length>1&&sameDay)ev.flags.push("Parallel replacement (shotgun) — multiple LRUs changed the same day rather than following the TSM fault-isolation sequence.");
+    if(ev.defect&&active.length>1)ev.flags.push("Multiple removals booked against the same defect "+ev.defect+" — troubleshooting chased this fault across several units.");
+  });
+
+  // ---- fault-resolution chains: same symptom recurred and was fixed by a LATER, different component ----
+  const chains=buildSymptomChains(enr,180);
+  chains.forEach(ch=>{
+    const resolver=ch[ch.length-1];
+    ch.slice(0,-1).forEach(it=>{
+      if((it.comp||'').toLowerCase()===(resolver.comp||'').toLowerCase())return; // same unit again = repeat, handled elsewhere
+      if(findingOf(it)==='fail')return;                                          // confirmed failure stays justified
+      it._chainResolver=resolver;
+      if(/^Unconfirmed/.test(it._v))nUnconf--;
+      if(!/nnecessary/.test(it._v))nUnnec++;
+      it._v="Likely unnecessary — same symptom recurred; resolved by later change of "+(resolver.comp||'another unit')+" (CC "+(resolver.ref||'?')+")";
+      it._cls="b-bad";
+    });
+  });
+
+  // ---- recurrence / repeat faults ----
+  const byUnit={};
+  valid.forEach(r=>{const k=(r.ac+"|"+r.comp+"|"+r.pos).toLowerCase();(byUnit[k]=byUnit[k]||[]).push(r);});
+  const repeats=[];
+  Object.values(byUnit).forEach(arr=>{if(arr.length>1){repeats.push(arr);nRepeat++;}});
+  const subDates={};
+  valid.forEach(r=>{const k=r.ac+"|"+ataSub(r.ata);(subDates[k]=subDates[k]||new Set()).add(r.date);});
+  const recurringSubs=Object.entries(subDates).filter(([k,s])=>s.size>=2).map(([k,s])=>({ac:k.split("|")[0],sub:k.split("|")[1],dates:[...s].sort()}));
+  const defCC={};
+  valid.forEach(r=>{if(r.defectno){const k=r.ac+"|"+r.defectno;(defCC[k]=defCC[k]||[]).push(r.ref);}});
+  const reRaised=Object.entries(defCC).filter(([k,v])=>v.length>1).map(([k,v])=>({ac:k.split("|")[0],defect:k.split("|")[1],ccs:v}));
+
+  // ---- data integrity ----
+  const dq=[];const seen={};
+  valid.forEach(r=>{if(r.ref){if(seen[r.ref])dq.push("Duplicate CC "+r.ref+" appears more than once.");seen[r.ref]=1;}});
+  valid.forEach(r=>{const is=rowIssues(r);if(is.length)dq.push("CC "+(r.ref||"?")+" ("+(r.comp||"?")+"): "+is.join(", ")+".");});
+
+  // per-ATA reliability
+  const ata={};
+  valid.forEach(r=>{const m=ataMaj(r.ata);const a=ata[m]=ata[m]||{rem:0,conf:0,nff:0,unnec:0,fh:0,unsch:0,serv:0,sched:0,times:[]};
+    a.rem++;
+    const rc=removalClass(r);
+    if(rc==='serviceable'){a.serv++;}
+    else if(rc==='scheduled'){a.sched++;}
+    else{if(findingOf(r)==='fail')a.conf++;if(findingOf(r)==='nff')a.nff++;}
+    if(r.type!=="Scheduled"&&rc!=='serviceable'&&rc!=='scheduled')a.unsch++;
+    const fh=parseFloat(r.fh);if(!isNaN(fh)){a.fh+=fh;a.times.push(fh);}});
+  events.forEach(ev=>ev.items.forEach(it=>{if(/Unnecessary/.test(it._v))ata[ev.maj].unnec++;}));
+
+  // fleet avg FH per component for premature flag
+  const compFH={};
+  valid.forEach(r=>{const fh=parseFloat(r.fh);if(!isNaN(fh)){const k=r.comp.toLowerCase();(compFH[k]=compFH[k]||[]).push(fh);}});
+  const compAvg={};Object.entries(compFH).forEach(([k,a])=>compAvg[k]=a.reduce((x,y)=>x+y,0)/a.length);
+  const premature=[];
+  valid.forEach(r=>{const fh=parseFloat(r.fh);const k=r.comp.toLowerCase();
+    if(!isNaN(fh)&&compFH[k]&&compFH[k].length>1&&fh<compAvg[k]*premPct/100){premature.push({r,fh,avg:compAvg[k]});}});
+
+  autoRegister(events);
+  renderResults({valid,events,ata,nUnnec,nNFF,nConfirmed,nShotgun,nRepeat,nUnconf,nServ,nTshoot,nSched,repeats,recurringSubs,reRaised,chains,dq,premature,trendAlert,win,premPct});
+}
+
+function renderResults(R){
+  document.getElementById('results').style.display='block';
+  lastItems=[];(R.events||[]).forEach(ev=>ev.items.forEach(it=>lastItems.push(it)));
+  lastRepeatRefs=new Set();(R.repeats||[]).forEach(arr=>arr.forEach(r=>lastRepeatRefs.add(r.ref)));
+  lastR=R;
+  const kd=document.getElementById('kpiDetail');if(kd)kd.innerHTML='';
+  const al=document.getElementById('chatLog');if(al){al.innerHTML='';al.classList.remove('has');}chatSubject=null;aiHistory=[];
+  const total=R.valid.length;
+  const tsBase=Math.max(1,total-(R.nServ||0));   // fault/troubleshooting base excludes serviceable removals
+  const nffRate=Math.round(R.nNFF/tsBase*100);
+  // KPIs
+  document.getElementById('kpis').innerHTML=[
+    kpi(total,"Removals analysed","","all"),
+    kpi(R.nConfirmed,"Confirmed failures","ok","confirmed"),
+    kpi(R.nUnnec,"Flagged unnecessary",R.nUnnec?"bad":"ok","unnec"),
+    kpi(R.nUnconf||0,"Unconfirmed (no finding)",(R.nUnconf||0)>0?"warn":"ok","unconf"),
+    kpi(R.nNFF+" ("+nffRate+"%)","No-Fault-Found (of fault removals)",nffRate>30?"bad":nffRate>15?"warn":"ok","nff"),
+    kpi(R.nTshoot||0,"Troubleshooting removals",(R.nTshoot||0)>0?"warn":"ok","tshoot"),
+    kpi(R.nServ||0,"Serviceable removals (excl.)","ok","serv"),
+    kpi(R.nSched||0,"Scheduled / time-expired (excl.)","ok","sched"),
+    kpi(R.nShotgun,"Shotgun events",R.nShotgun?"warn":"ok","shotgun"),
+    kpi(R.nRepeat,"Repeat removals",R.nRepeat?"warn":"ok","repeat"),
+  ].join("");
+
+  // events
+  const eb=document.getElementById('events');eb.innerHTML="";
+  R.events.forEach((ev,i)=>{
+    const multi=ev.items.length>1;
+    const items=ev.items.map(it=>{
+      const swap=(it.pnoff||it.pnon)?` <span class="muted">P/N ${esc(it.pnoff)||'?'}${it.pnon?' → '+esc(it.pnon):''}${it.snoff?' · S/N '+esc(it.snoff):''}</span>`:'';
+      const dn=it.defectno?` · defect ${esc(it.defectno)}`:'';
+      const flagged=!/Justified/.test(it._v)&&it.type!=='Scheduled';
+      return `<li><span class="badge ${it._cls}">${it._v}</span> &nbsp;<b>${esc(it.comp)||'—'}</b> ${it.pos?'('+esc(it.pos)+') ':''}${swap}<br><span class="muted">${esc(it.date)} · CC ${esc(it.ref)||'—'}${dn} · reason: ${esc(it.reason)||'—'} · shop: ${esc(it.shop)||'—'} · ${esc(dueStatus(it))}</span>${flagged?docPanel(it):''}</li>`;
+    }).join("");
+    const flags=ev.flags.map(f=>`<div class="rec">${esc(f)}</div>`).join("");
+    const d=document.createElement('div');d.className="event";
+    const sys=ataName(ev.maj);
+    const lbl=ev.defect?('defect '+esc(ev.defect)+' · ATA '+esc(ev.sub||ev.maj)):('ATA '+esc(ev.sub||ev.maj));
+    d.innerHTML=`<h4>${esc(ev.ac)} · ${lbl}${sys?' · '+esc(sys):''} · ${ev.items.length} removal${multi?'s':''} ${multi?'<span class="badge b-warn">multi-removal event</span>':''}</h4><ul>${items}</ul>${flags}`;
+    eb.appendChild(d);
+  });
+
+  // ATA table
+  const ab=document.getElementById('ataBody');ab.innerHTML="";
+  Object.entries(R.ata).sort().forEach(([m,a])=>{
+    const denom=a.rem-(a.serv||0)-(a.sched||0);const rate=denom>0?Math.round(a.nff/denom*100):0;
+    const mtbur=a.unsch&&a.fh?Math.round(a.fh/a.unsch):null;
+    let st,cls;
+    if(a.rem>=R.trendAlert&&rate>30){st="High concern";cls="b-bad";}
+    else if(a.rem>=R.trendAlert||rate>30){st="Watch";cls="b-warn";}
+    else{st="Normal";cls="b-ok";}
+    ab.innerHTML+=`<tr><td><b>${esc(m)}</b></td><td class="muted">${esc(ataName(m))||'—'}</td><td>${a.rem}</td><td>${a.conf}</td><td>${a.nff}</td><td>${rate}%</td><td>${a.unnec}</td><td>${mtbur?mtbur.toLocaleString():'—'}</td><td><span class="badge ${cls}">${st}</span></td></tr>`;
+  });
+
+  // trend chart: removals per month per ATA
+  drawTrend(R.valid);
+
+  // FH/CY
+  const fc=document.getElementById('fhcy');
+  let html="";
+  const dueN=R.valid.filter(r=>/DUE/.test(dueStatus(r))).length;
+  const unschN=R.valid.length-dueN;
+  html+=`<p><b>Period (FH/CY) due check:</b> ${dueN} removal(s) were scheduled / life-or-time-expired (correctly due), and ${unschN} were unscheduled / defect-driven (not a period item). Scheduled/life removals are legitimate and are excluded from the "unnecessary" count; the unnecessary-removal analysis focuses on the unscheduled ones.</p>`;
+  if(R.premature.length){
+    html+="<p>Units removed prematurely (below "+R.premPct+"% of the fleet average time-on-wing for that component):</p><ul>";
+    R.premature.forEach(p=>{html+=`<li><b>${esc(p.r.comp)}</b> ${p.r.pos?'('+esc(p.r.pos)+') ':''}on ${esc(p.r.ac)} removed at <b>${Math.round(p.fh)} FH</b> vs fleet avg ${Math.round(p.avg)} FH — <span class="badge b-warn">premature</span></li>`;}
+    );html+="</ul>";
+  }else{html+="<p class='muted'>No premature removals detected (or insufficient FH data). Enter Time-on-wing FH on every row to enable this and the MTBUR calculation.</p>";}
+  const withFH=R.valid.filter(r=>!isNaN(parseFloat(r.fh)));
+  if(withFH.length){const avg=Math.round(withFH.reduce((s,r)=>s+parseFloat(r.fh),0)/withFH.length);
+    html+=`<p class="note">Average time-on-wing across ${withFH.length} removals with FH data: <b>${avg.toLocaleString()} FH</b>.</p>`;}
+  fc.innerHTML=html;
+
+  // recurrence / repeat faults
+  const rc=document.getElementById('recur');let rh="";
+  if(R.repeats&&R.repeats.length){rh+="<p><b>Repeat removals (same unit position removed more than once):</b></p><ul>";
+    R.repeats.forEach(arr=>{rh+=`<li><b>${esc(arr[0].comp)}</b> ${arr[0].pos?'('+esc(arr[0].pos)+') ':''}on ${esc(arr[0].ac)} — removed ${arr.length}× (CC ${arr.map(a=>esc(a.ref)).join(', ')}). Earlier change(s) did not hold → root-cause analysis, not another swap. <span class="badge b-bad">repeat</span></li>`;});rh+="</ul>";}
+  if(R.reRaised&&R.reRaised.length){rh+="<p><b>Same defect re-raised on multiple CCs:</b></p><ul>";
+    R.reRaised.forEach(d=>{rh+=`<li>Defect ${esc(d.defect)} on ${esc(d.ac)} — booked on CC ${d.ccs.map(esc).join(', ')}. Fault recurred after the action. <span class="badge b-warn">recurring</span></li>`;});rh+="</ul>";}
+  if(R.recurringSubs&&R.recurringSubs.length){rh+="<p><b>Recurring removals within the same system (ATA sub-chapter, ≥2 dates):</b></p><ul>";
+    R.recurringSubs.forEach(s=>{rh+=`<li>${esc(s.ac)} · ATA ${esc(s.sub)} ${esc(ataName(s.sub))} — removals on ${s.dates.map(esc).join(', ')}. Suspect intermittent / common-cause in this system rather than the individual LRUs. <span class="badge b-warn">recurring</span></li>`;});rh+="</ul>";}
+  if(!rh)rh="<p class='muted'>No repeat or recurring faults detected in this dataset.</p>";
+  rc.innerHTML=rh;
+  // fault-resolution chains
+  const cc2=document.getElementById('chains');let ch="";
+  if(R.chains&&R.chains.length){
+    R.chains.forEach(chain=>{
+      const resolver=chain[chain.length-1];
+      const seq=chain.map((it,idx)=>{
+        const isRes=idx===chain.length-1;
+        const bad=!isRes&&((it.comp||'').toLowerCase()!==(resolver.comp||'').toLowerCase())&&findingOf(it)!=='fail';
+        return `<li>${esc(it.date)} — <b>${esc(it.comp)}</b> ${it.pos?'('+esc(it.pos)+') ':''}<span class="muted">CC ${esc(it.ref)||'—'}${it.defectno?' · '+esc(it.defectno):''} · "${esc(it.defectdesc||it.reason||'')}"</span> ${isRes?'<span class="badge b-ok">resolved here</span>':(bad?'<span class="badge b-bad">unnecessary</span>':'')}</li>`;
+      }).join("");
+      ch+=`<div class="event"><h4>${esc(chain[0].ac)} · same symptom across ${chain.length} changes</h4><ul>${seq}</ul><div class="rec">The symptom kept recurring until <b>${esc(resolver.comp)}</b> (CC ${esc(resolver.ref)||'—'}) was changed${findingOf(resolver)==='fail'?' and that unit was confirmed faulty':' (issue then stopped recurring in the data)'}. The earlier change(s) of a different component were therefore unnecessary — those units were serviceable; the real fault was the ${esc(resolver.comp)}.</div></div>`;
+    });
+  } else ch="<p class='muted'>No fault-resolution chains detected — no symptom that recurred and was then cleared by changing a different component.</p>";
+  if(cc2)cc2.innerHTML=ch;
+  renderMap(R);
+  // data quality
+  const dqc=document.getElementById('dqCard'),dqb=document.getElementById('dqBody');
+  if(R.dq&&R.dq.length){dqc.style.display='block';dqb.innerHTML="<ul>"+R.dq.map(x=>`<li>${esc(x)}</li>`).join("")+"</ul>";}
+  else if(dqc){dqc.style.display='none';}
+
+  // recommendations
+  buildRecs(R,nffRate);
+
+  // copilot prompt
+  buildPrompt(R);
+  renderRegister();
+}
+
+function kpi(v,l,cls,cat){return `<div class="kpi ${cls||''}" ${cat?'onclick="showCat(\''+cat+'\')" style="cursor:pointer"':''}><div class="v">${v}</div><div class="l">${l}</div></div>`;}
+let lastItems=[],lastRepeatRefs=new Set(),lastR=null,lastShown=[];
+function showCat(cat){
+  const el=document.getElementById('kpiDetail');if(!el)return;
+  let items=lastItems,title='All removals';
+  if(cat==='confirmed'){items=lastItems.filter(it=>findingOf(it)==='fail');title='Confirmed failures';}
+  else if(cat==='unnec'){items=lastItems.filter(it=>/nnecessary/.test(it._v||''));title='Flagged unnecessary';}
+  else if(cat==='unconf'){items=lastItems.filter(it=>/^Unconfirmed/.test(it._v||''));title='Unconfirmed (no finding)';}
+  else if(cat==='nff'){items=lastItems.filter(it=>findingOf(it)==='nff'&&removalClass(it)!=='serviceable');title='No-Fault-Found';}
+  else if(cat==='tshoot'){items=lastItems.filter(it=>removalClass(it)==='troubleshoot');title='Troubleshooting removals';}
+  else if(cat==='serv'){items=lastItems.filter(it=>removalClass(it)==='serviceable');title='Serviceable removals';}
+  else if(cat==='sched'){items=lastItems.filter(it=>removalClass(it)==='scheduled');title='Scheduled / time-expired removals';}
+  else if(cat==='shotgun'){items=lastItems.filter(it=>it._shotgun);title='Shotgun-event removals';}
+  else if(cat==='repeat'){items=lastItems.filter(it=>lastRepeatRefs.has(it.ref));title='Repeat removals';}
+  if(!items.length){el.innerHTML=`<div class="muted">${esc(title)}: none.</div>`;return;}
+  const rws=items.map(it=>`<tr><td><b>${esc(it.ref)||'—'}</b></td><td>${esc(it.ac)}</td><td>${esc(it.ata)} <span class="muted">${esc(ataName(it.ata))}</span></td><td>${esc(it.comp)}</td><td class="tag">${esc(it.pnoff)||'—'}</td><td class="tag">${esc(it.snoff)||'—'}</td><td>${esc(it.defectdesc||it.reason||'')}</td><td><span class="badge ${it._cls||''}">${esc(it._v||'')}</span></td><td>${esc(it.date)}</td></tr>`).join('');
+  el.innerHTML=`<h4 style="margin:4px 0 8px">${esc(title)} — ${items.length}</h4><div class="tblscroll"><table><thead><tr><th>CC #</th><th>A/C</th><th>ATA</th><th>Component</th><th>P/N</th><th>S/N</th><th>Defect / reason</th><th>Verdict</th><th>Date</th></tr></thead><tbody>${rws}</tbody></table></div>`;
+}
+
+function drawTrend(valid){
+  const months=[...new Set(valid.map(r=>(r.date||'').slice(0,7)).filter(Boolean))].sort();
+  const atas=[...new Set(valid.map(r=>ataMaj(r.ata)))].sort();
+  const palette=['#3da9fc','#f5a623','#ff5d5d','#2ecc71','#b07cff','#ff8fab','#5bd1d7'];
+  const ds=atas.map((a,i)=>({label:'ATA '+a,data:months.map(m=>valid.filter(r=>ataMaj(r.ata)===a&&(r.date||'').slice(0,7)===m).length),
+    borderColor:palette[i%palette.length],backgroundColor:palette[i%palette.length],tension:.25,fill:false}));
+  if(chart)chart.destroy();
+  chart=new Chart(document.getElementById('trendChart'),{type:'line',data:{labels:months,datasets:ds},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#cfe0f0',boxWidth:12}}},
+      scales:{x:{ticks:{color:'#90a4b8'},grid:{color:'#2a3a4e'}},y:{ticks:{color:'#90a4b8',precision:0},grid:{color:'#2a3a4e'},title:{display:true,text:'Removals',color:'#90a4b8'}}}}});
+}
+
+function svgEsc(s){return (s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function renderMap(R){
+  const box=document.getElementById('mapBox');if(!box)return;
+  const COL={conf:'#2ecc71',unnec:'#ff5d5d',unconf:'#f5a623',serv:'#3da9fc',grey:'#5b6b7c'};
+  const atas=Object.entries(R.ata).sort();
+  const rowH=26,top=24,barX=150,barMax=500;
+  const maxRem=Math.max(1,...atas.map(([m,a])=>a.rem));
+  let h=top+atas.length*rowH+8;
+  let s=`<svg viewBox="0 0 740 ${h}" width="740" style="max-width:100%;font-family:inherit">`;
+  s+=`<text x="0" y="14" fill="#cfe0f0" font-size="13" font-weight="bold">Removals per ATA system (by outcome)</text>`;
+  atas.forEach(([m,a],i)=>{
+    const y=top+i*rowH, conf=a.conf||0, unnec=a.unnec||0, serv=a.serv||0, unconf=Math.max(0,a.rem-conf-unnec-serv);
+    const scale=barMax/maxRem; let x=barX;
+    s+=`<text x="0" y="${y+16}" fill="#cfe0f0" font-size="11">${svgEsc(m)} ${svgEsc((ataName(m)||'').slice(0,16))}</text>`;
+    [['conf',conf],['unnec',unnec],['unconf',unconf],['serv',serv]].forEach(([k,v])=>{if(v>0){const w=Math.max(2,v*scale);s+=`<rect x="${x}" y="${y+5}" width="${w}" height="16" fill="${COL[k]}" rx="2"><title>${k}: ${v}</title></rect>`;if(w>14)s+=`<text x="${x+w/2}" y="${y+17}" fill="#0b1118" font-size="10" text-anchor="middle">${v}</text>`;x+=w;}});
+    s+=`<text x="${x+6}" y="${y+17}" fill="#90a4b8" font-size="10">${a.rem}</text>`;
+  });
+  s+=`</svg>`;
+  s+=`<div style="font-size:11px;margin:6px 0 14px;color:#90a4b8"><span style="color:${COL.conf}">■</span> Confirmed &nbsp; <span style="color:${COL.unnec}">■</span> Unnecessary &nbsp; <span style="color:${COL.unconf}">■</span> Unconfirmed &nbsp; <span style="color:${COL.serv}">■</span> Serviceable</div>`;
+  if(R.chains&&R.chains.length){
+    s+=`<div style="font-weight:bold;color:#cfe0f0;font-size:13px;margin-bottom:6px">Fault-resolution chains</div>`;
+    R.chains.forEach((chain,ci)=>{
+      const resolver=chain[chain.length-1],nodeW=152,nodeH=48,gap=44,padTop=22;
+      const cw=chain.length*nodeW+(chain.length-1)*gap+6;
+      let cs=`<svg viewBox="0 0 ${cw} ${padTop+nodeH+6}" width="${cw}" style="max-width:100%;font-family:inherit;margin-bottom:8px">`;
+      cs+=`<defs><marker id="arr${ci}" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#5b6b7c"/></marker></defs>`;
+      cs+=`<text x="0" y="12" fill="#90a4b8" font-size="11">Symptom: ${svgEsc((chain[0].defectdesc||chain[0].reason||'').slice(0,72))}</text>`;
+      chain.forEach((it,idx)=>{
+        const x=idx*(nodeW+gap),y=padTop,isRes=idx===chain.length-1;
+        const bad=!isRes&&((it.comp||'').toLowerCase()!==(resolver.comp||'').toLowerCase())&&findingOf(it)!=='fail';
+        const col=isRes?COL.conf:(bad?COL.unnec:COL.grey);
+        cs+=`<rect x="${x}" y="${y}" width="${nodeW}" height="${nodeH}" rx="6" fill="#16212e" stroke="${col}" stroke-width="2"/>`;
+        cs+=`<text x="${x+8}" y="${y+18}" fill="#e7eef6" font-size="11" font-weight="bold">${svgEsc((it.comp||'').slice(0,21))}</text>`;
+        cs+=`<text x="${x+8}" y="${y+32}" fill="#90a4b8" font-size="10">CC ${svgEsc(it.ref||'—')} · ${svgEsc(it.date||'')}</text>`;
+        cs+=`<text x="${x+8}" y="${y+44}" fill="${col}" font-size="9.5">${isRes?'RESOLVED — real fault':(bad?'UNNECESSARY':'')}</text>`;
+        if(idx<chain.length-1){const ax=x+nodeW,ay=y+nodeH/2;cs+=`<line x1="${ax}" y1="${ay}" x2="${ax+gap}" y2="${ay}" stroke="#5b6b7c" stroke-width="2" marker-end="url(#arr${ci})"/>`;}
+      });
+      cs+=`</svg>`;s+=cs;
+    });
+  }
+  box.innerHTML=s;
+}
+function buildRecs(R,nffRate){
+  const out=[];
+  if(nffRate>30)out.push("Fleet NFF rate is "+nffRate+"% — well above a healthy ~10–15%. This points to weak fault isolation rather than failing hardware. Reinforce TSM/FIM discipline before LRU replacement and review BITE/test procedures.");
+  R.events.forEach(ev=>{if(ev.flags.some(f=>f.includes('Parallel')))
+    out.push("ATA "+ev.maj+" on "+ev.ac+": parallel (shotgun) replacement observed. Require technicians to follow the TSM fault tree one step at a time and record the result before removing the next LRU.");});
+  Object.entries(R.ata).forEach(([m,a])=>{const rate=a.rem?Math.round(a.nff/a.rem*100):0;
+    if(a.rem>=R.trendAlert&&rate>30)out.push("ATA "+m+" shows a recurring NFF trend ("+a.nff+"/"+a.rem+" removals NFF). Open a reliability investigation — suspect intermittent wiring/connector/bonding faults or an upstream system, and consider a focused inspection or OEM/Fokker Services query.");});
+  if(R.repeats.length)R.repeats.forEach(arr=>out.push("Repeat removal: "+arr[0].comp+(arr[0].pos?" ("+arr[0].pos+")":"")+" on "+arr[0].ac+" was removed "+arr.length+" times. The earlier change(s) did not fix the defect — escalate to root-cause analysis rather than continued part swapping."));
+  if(R.recurringSubs&&R.recurringSubs.length)R.recurringSubs.forEach(s=>out.push("ATA "+s.sub+" "+ataName(s.sub)+" on "+s.ac+" had removals on "+s.dates.length+" separate dates — recurring fault in one system. Treat as a single common-cause investigation (wiring / connectors / power / data bus) rather than independent LRU changes."));
+  if(R.reRaised&&R.reRaised.length)R.reRaised.forEach(d=>out.push("Defect "+d.defect+" on "+d.ac+" was re-raised across CC "+d.ccs.join(', ')+" — the prior corrective action did not clear it; escalate to root cause."));
+  if(R.premature.length)out.push(R.premature.length+" unit(s) were removed well below fleet average life. Verify these were true failures, not convenience/troubleshooting removals; premature NFF returns inflate shop and inventory cost.");
+  if(R.nUnnec>0)out.push(R.nUnnec+" removal(s) appear unnecessary. Quantify the cost (man-hours + shop test fees + AOG risk) and feed it into the monthly reliability report and technician feedback loop.");
+  if((R.nUnconf||0)>0)out.push(R.nUnconf+" removal(s) have no shop finding (NFF/confirmed) recorded — they cannot be validated as necessary. Chase the workshop reports and use the per-item AMM/IPC deep-check to confirm whether each was justified; un-validated removals on intermittent faults are the highest risk of being unnecessary.");
+  if((R.nTshoot||0)>0)out.push((R.nTshoot)+" removal(s) were booked explicitly for troubleshooting (cause not yet known when removed) — the highest unnecessary-risk group. Any returning No Fault Found should be treated as unnecessary and the FIM/TSSM fault-isolation re-examined before swapping the next unit.");
+  if((R.nServ||0)>0)out.push((R.nServ)+" removal(s) were serviceable / fleet returns (SE/SV) — correctly excluded from the unnecessary analysis as they are not defect-driven.");
+  out.push("Standardise CC capture: record shop finding (confirmed / NFF), reported defect, position and time-on-wing on every CC. Consistent data is what makes this cross-check reliable each quarter.");
+  if(R.nUnnec===0&&nffRate<=15&&!R.nShotgun&&!(R.recurringSubs&&R.recurringSubs.length))out.unshift("No systemic issue detected in this dataset — troubleshooting appears effective. Keep monitoring per quarter.");
+  if(R.dq&&R.dq.length)out.unshift(R.dq.length+" data-quality item(s) need attention (see Data quality panel). The verdicts are only as reliable as the input — resolve these (set Finding, fill FH/CY) for a valid analysis.");
+  document.getElementById('recs').innerHTML=out.map(o=>`<div class="rec">${esc(o)}</div>`).join("");
+}
+
+function buildPrompt(R){
+  const lines=R.valid.map(r=>`CC ${r.ref||'-'} | ${r.ac} | ${r.date} | ATA ${r.ata} ${ataName(r.ata)} | ${r.comp} ${r.pos?'('+r.pos+')':''} | P/N off ${r.pnoff||'-'} S/N off ${r.snoff||'-'} -> P/N on ${r.pnon||'-'} S/N on ${r.snon||'-'} | defect ${r.defectno||'-'}: ${r.defectdesc||'-'} | removal reason: ${r.reason||'-'} | type: ${r.type} | FH ${r.fh||'-'} CY ${r.cy||'-'} | action/finding: ${r.shop||'-'} | AMM ref: ${r.ammref||'-'}`);
+  const p=
+`You are an aircraft reliability engineer reviewing Fokker 50 Component Change (CC) records.
+Below are component removals. Removals on the same aircraft and ATA within ${R.win} days belong to one troubleshooting event.
+
+For each event, and overall, tell me:
+1. Which removals were UNNECESSARY (No-Fault-Found, or removed alongside the part that was actually faulty).
+2. Which removals were CAUSED BY ANOTHER FAILURE (collateral / cascading root cause).
+3. Whether the TROUBLESHOOTING was CORRECT (did they follow a logical TSM/FIM fault-isolation sequence, or swap parts in parallel / "shotgun"?).
+4. Whether any SYSTEM (ATA) shows a recurring TREND.
+5. An FH/CY evaluation — premature removals vs expected life, and indicative MTBUR.
+6. Reliability RECOMMENDATIONS (training, TSM revision, wiring/connector checks, OEM escalation, cost of unnecessary removals).
+
+Classification rules to apply:
+- A removal whose reason/defect text says SERVICEABLE / SE / SV is a serviceable or fleet return — EXCLUDE it from the unnecessary analysis (it is not defect-driven).
+- A removal marked "for troubleshooting" was done without a known fault; if it returns No Fault Found, treat it as UNNECESSARY and re-examine the fault isolation.
+- Never call a removal unnecessary without an NFF finding or a confirmed root cause elsewhere; otherwise mark it "unconfirmed — needs the shop finding".
+
+Records:
+${lines.join("\n")}
+${refDocs&&refDocs.trim()?`\nREFERENCE MANUAL EXTRACTS (AMM/IPC/FIM/TSSM from MyFokkerFleet):\n"""\n${refDocs.trim()}\n"""\n`:''}
+Answer in a structured report with one section per event and a fleet-level summary.`;
+  const cp=document.getElementById('copilotPrompt');if(cp)cp.value=p;
+}
+function copyPrompt(){const t=document.getElementById('copilotPrompt');t.select();document.execCommand('copy');alert("Prompt copied — paste into Microsoft Copilot.");}
+
+/* ---------- Ask about this analysis ---------- */
+function val(id){const e=document.getElementById(id);return e?(e.value||'').trim():'';}
+function plainVerdict(it){
+  const v=it._v||'';
+  if(/Justified/.test(v))return 'this removal was justified — the unit was genuinely faulty.';
+  if(/Serviceable/.test(v))return 'this was not a fault — the unit was removed in serviceable condition (e.g. fleet swap / modification), so it is excluded from the unnecessary analysis.';
+  if(/Scheduled/.test(v))return 'this was a planned life / time-expired change, not a fault.';
+  if(/[Uu]nnecessary/.test(v))return 'this removal looks <b>unnecessary</b> — the part probably was not the real problem'+(it._chainResolver?(', the fault was actually fixed by changing '+esc(it._chainResolver.comp)+' (CC '+esc(it._chainResolver.ref)+')'):'')+'.';
+  return 'it is <b>unconfirmed</b> — no shop finding is recorded yet. If the workshop reports No-Fault-Found, the removal was unnecessary; if confirmed faulty, it was justified.';
+}
+function plainExplain(it){return `<b>CC ${esc(it.ref)} — ${esc(it.comp)}</b>: the reported defect was "${esc(it.defectdesc||it.reason||'—')}". In plain terms, ${plainVerdict(it)}`;}
+function qTable(items,title){
+  lastShown=items||[];
+  if(!items.length)return `<div class="muted">${esc(title)}: none found.</div>`;
+  const r=items.map(it=>`<tr><td><b>${esc(it.ref)||'—'}</b></td><td>${esc(it.ac)}</td><td>${esc(it.ata)} <span class="muted">${esc(ataName(it.ata))}</span></td><td>${esc(it.comp)}</td><td class="tag">${esc(it.pnoff)||'—'}</td><td>${esc(it.defectdesc||it.reason||'')}</td><td><span class="badge ${it._cls||''}">${esc(it._v||'')}</span></td></tr>`).join('');
+  return `<b>${esc(title)} — ${items.length}</b><div class="tblscroll" style="margin-top:6px"><table><thead><tr><th>CC</th><th>A/C</th><th>ATA</th><th>Component</th><th>P/N</th><th>Defect / reason</th><th>Verdict</th></tr></thead><tbody>${r}</tbody></table></div>`;
+}
+let chatSubject=null;
+function verdictAnswer(it){
+  const f=findingOf(it),cls=removalClass(it);
+  if(cls==='serviceable')return `CC ${esc(it.ref)} (${esc(it.comp)}) was a <b>serviceable / fleet removal</b> — removed in serviceable condition, not for a fault. So removing it was fine; it's excluded from the unnecessary analysis.`;
+  if(f==='fail')return `Yes — CC ${esc(it.ref)} (${esc(it.comp)}) was <b>justified</b>: the unit was confirmed faulty at the shop.`;
+  if(it._chainResolver)return `No — CC ${esc(it.ref)} (${esc(it.comp)}) looks <b>unnecessary</b>. The same symptom came back and was cleared by changing <b>${esc(it._chainResolver.comp)}</b> (CC ${esc(it._chainResolver.ref)}), so this unit was probably serviceable.`;
+  if(/nnecessary/.test(it._v||''))return `No — CC ${esc(it.ref)} (${esc(it.comp)}) is flagged <b>unnecessary</b> (${esc(it._v)}).`;
+  return `Not confirmed yet — CC ${esc(it.ref)} (${esc(it.comp)}) has <b>no shop finding recorded</b>, so it stays "unconfirmed". If the shop returns No-Fault-Found it was unnecessary. To check: set the Finding (NFF / Confirmed), or attach the AMM/IPC/FIM and run the per-item deep-check.`;
+}
+function rootAnswer(it){
+  if(it._chainResolver)return `Yes — for CC ${esc(it.ref)} the real fault was elsewhere: the symptom was resolved by changing <b>${esc(it._chainResolver.comp)}</b> (CC ${esc(it._chainResolver.ref)}). This ${esc(it.comp)} was likely serviceable.`;
+  const sibs=lastItems.filter(x=>x!==it&&x.ac===it.ac&&ataSub(x.ata)===ataSub(it.ata));
+  if(sibs.length)return `No confirmed resolution chain, but on ${esc(it.ac)} in ATA ${esc(ataSub(it.ata))} these units were also changed: ${sibs.map(s=>esc(s.comp)+' (CC '+esc(s.ref)+')').join(', ')}. If the fault persisted after CC ${esc(it.ref)}, one of these — or the wiring / connectors / power in that system — may be the real cause. Get the shop finding to confirm.`;
+  return `No other related change is recorded for CC ${esc(it.ref)} on ${esc(it.ac)} in ATA ${esc(ataSub(it.ata))}. Without a shop finding I can't tell whether another component was the cause — get the workshop result, or attach the FIM and run the deep-check.`;
+}
+function reasonAnswer(it){
+  return `CC ${esc(it.ref)} (${esc(it.comp)}, ${esc(it.ac)}, ATA ${esc(it.ata)} ${esc(ataName(it.ata))}) — reported defect: "${esc(it.defectdesc||it.reason||'—')}". Shop finding: ${esc(it.finding||it.shop||'none recorded')}. Verdict: ${esc(it._v||'—')}.`;
+}
+function nextAnswer(it){
+  return `For CC ${esc(it.ref)} (${esc(it.comp)}): 1) get the workshop finding (NFF vs confirmed faulty); 2) attach the AMM/IPC/FIM for ATA ${esc(ataSub(it.ata))} and run the per-item deep-check; 3) check the sibling units / wiring / connectors in ATA ${esc(ataSub(it.ata))} on ${esc(it.ac)}; 4) if the symptom recurs after this change, treat it as a fault-resolution chain.`;
+}
+function fullCheck(it){
+  const p=[];
+  p.push(`<b>CC ${esc(it.ref)} — ${esc(it.comp)}</b> · ${esc(it.ac)} · ATA ${esc(it.ata)} ${esc(ataName(it.ata))} · P/N ${esc(it.pnoff)||'—'} S/N ${esc(it.snoff)||'—'} · ${esc(it.date)}`);
+  p.push('• <b>Reported defect:</b> '+esc(it.defectdesc||it.reason||'—')+' &nbsp; <b>Shop finding:</b> '+esc(it.finding||it.shop||'none recorded'));
+  p.push('• <b>Verdict:</b> '+verdictAnswer(it));
+  p.push('• <b>Other component / root cause:</b> '+rootAnswer(it));
+  const same=lastItems.filter(x=>x.ac===it.ac&&(x.comp||'').toLowerCase()===(it.comp||'').toLowerCase()&&(x.pos||'')===(it.pos||''));
+  if(same.length>1)p.push(`• <b>Recurrence:</b> this unit/position was removed ${same.length}× (CC ${same.map(s=>esc(s.ref)).join(', ')}) — the earlier change(s) did not hold.`);
+  const fh=parseFloat(it.fh);if(!isNaN(fh))p.push(`• <b>Time on wing:</b> ${Math.round(fh).toLocaleString()} FH${it.cy?(' / '+esc(it.cy)+' CY'):''}.`);
+  p.push('• <b>Recommended next:</b> '+nextAnswer(it));
+  return p.join('<br>');
+}
+function findSubject(q,ql){
+  const cc=q.match(/\b(\d{4,6})\b/);
+  if(cc){const it=lastItems.find(x=>String(x.ref)===cc[1]);if(it)return it;}
+  const skip=new Set(['removed','removal','component','reason','failure','because','another','other','alright','right','about','flagged','unnecessary','serviceable','confirm','confirmed','should','check','recheck','this','that','with','from','what','which','have','need','give','show','list','only','their','still','were','does','relation','relate','related','connect','connected','link','linked','cause','caused','inter','interrelation','between','faulty','fault','issue','problem','same','have','many','any','more','valid','answer']);
+  const words=ql.replace(/[^a-z0-9 \-]/g,' ').split(/\s+/).filter(w=>w.length>3&&!skip.has(w));
+  if(!words.length)return null;
+  const m=lastItems.filter(it=>{const toks=((it.comp||'')+' '+(it.pnoff||'')+' '+(it.ref||'')).toLowerCase().split(/[^a-z0-9]+/);return words.some(w=>toks.includes(w));});
+  if(m.length===1)return m[0];
+  if(m.length>1)return {_multi:m};
+  return null;
+}
+function aiNeeded(matches){
+  let m='';
+  if(matches&&matches.length)m='<br>From the records, the unit(s) you may mean: '+matches.map(x=>'<b>CC '+esc(x.ref)+'</b> '+esc(x.comp)+' (ATA '+esc(x.ata)+', '+esc(x._v||'')+')').join('; ')+'.';
+  return 'This is a <b>reasoning question</b> (cause / relationship between components). The data engine only does factual lookups and won\'t guess. To get a real answer: open <b>AI key</b> below, enter your Azure OpenAI details, and ask again — the live AI will reason it through with the full analysis as context.'+m;
+}
+function answerQuery(q){
+  if(!lastR)return '<div class="muted">Run an analysis first.</div>';
+  const ql=q.toLowerCase();
+  if(/list|show|how many|count|which ones|\ball\b/.test(ql)){
+    if(/no fault|\bnff\b/.test(ql))return qTable(lastItems.filter(it=>findingOf(it)==='nff'&&removalClass(it)!=='serviceable'),'No-Fault-Found removals');
+    if(/unnecessary|mistake/.test(ql))return qTable(lastItems.filter(it=>/nnecessary/.test(it._v||'')),'Flagged unnecessary');
+    if(/confirmed/.test(ql))return qTable(lastItems.filter(it=>findingOf(it)==='fail'),'Confirmed failures');
+    if(/serviceable/.test(ql))return qTable(lastItems.filter(it=>removalClass(it)==='serviceable'),'Serviceable removals');
+    if(/troubleshoot/.test(ql))return qTable(lastItems.filter(it=>removalClass(it)==='troubleshoot'),'Troubleshooting removals');
+    if(/repeat/.test(ql))return qTable(lastItems.filter(it=>lastRepeatRefs.has(it.ref)),'Repeat removals');
+  }
+  if(/what.*mean|explain|do(es)?n.?.?t understand|dont understand|don't understand|clarify|in simple|simpl|meaning|confus|elaborate|more detail/.test(ql)){
+    let s=findSubject(q,ql);
+    if(s&&!s._multi){chatSubject=s;return plainExplain(s);}
+    if(s&&s._multi)return s._multi.map(plainExplain).join('<br><br>');
+    const list=chatSubject?[chatSubject]:(lastShown&&lastShown.length?lastShown:[]);
+    if(list.length)return list.map(plainExplain).join('<br><br>')+'<br><span class="muted">For free-form back-and-forth, enable the AI (AI key below).</span>';
+    return '<div class="muted">Tell me which removal — type a CC number ("CC 53421") or a component ("weather radar") and I\'ll explain it in plain terms.</div>';
+  }
+  if(/(resolv|fixed|\bfix\b)/.test(ql)&&!/why/.test(ql)){
+    if(lastR.chains&&lastR.chains.length)return lastR.chains.map(ch=>{const res=ch[ch.length-1];return `Symptom "${esc((ch[0].defectdesc||ch[0].reason||'').slice(0,60))}" was resolved by changing <b>${esc(res.comp)}</b> (CC ${esc(res.ref)||'—'}). Earlier, unnecessary change(s): ${esc(ch.slice(0,-1).map(x=>x.comp).join(', '))||'—'}.`;}).join('<br><br>');
+    return '<div class="muted">No fault-resolution chains in this analysis.</div>';
+  }
+  const cmp=ql.match(/\b(\d{2})\b[^\d]+\b(\d{2})\b/);
+  if(/compare|versus|\bvs\b/.test(ql)&&cmp){const f=m=>lastItems.filter(it=>ataMaj(it.ata)===m.padStart(2,'0'));const a=f(cmp[1]),b=f(cmp[2]);const stat=arr=>`${arr.length} removals (${arr.filter(i=>/nnecessary/.test(i._v||'')).length} unnecessary, ${arr.filter(i=>findingOf(i)==='fail').length} confirmed)`;return `<b>ATA ${cmp[1]} ${esc(ataName(cmp[1]))}</b>: ${stat(a)}<br><b>ATA ${cmp[2]} ${esc(ataName(cmp[2]))}</b>: ${stat(b)}`;}
+  const wantAlright=/alright|all right|\bok\b|fine|justified|necessary|correct|valid|properly|good to|right to/.test(ql);
+  const wantRoot=/another|other component|other part|different (component|part|unit)|root cause|something else|real fault|actually|caused by|due to another/.test(ql);
+  const wantReason=/\breason\b|\bwhy\b|because|what.*(wrong|happen|defect|failure|fault|removed)/.test(ql);
+  const wantNext=/recheck|re-check|\bcheck\b|next step|should i|what to do|advise|recommend|investigat|how to confirm/.test(ql);
+  const wantFull=/cross[ -]?check|full|everything|analy|deep|in detail|all (the )?info|complete/.test(ql);
+  const reasoning=/relation|relate|related|connect|link|interrelat|correlat|same ata|how does|do they|influence|affect|depend|interfere/.test(ql);
+  let subj=findSubject(q,ql);
+  if(!subj&&(wantAlright||wantRoot||wantReason||wantNext||wantFull||reasoning)&&chatSubject)subj=chatSubject;
+  if(subj&&subj._multi){
+    if(reasoning||wantRoot||wantReason)return aiNeeded(subj._multi);
+    return qTable(subj._multi,'Several match — ask about a specific CC');
+  }
+  if(subj){
+    chatSubject=subj;
+    if(reasoning||wantRoot)return rootAnswer(subj)+'<br><span class="muted">For deeper cause-and-effect reasoning across systems, enable the AI (AI key below).</span>';
+    if(wantReason)return reasonAnswer(subj);
+    if(wantAlright)return verdictAnswer(subj);
+    if(wantNext)return nextAnswer(subj);
+    return fullCheck(subj);
+  }
+  if(wantAlright||wantRoot||wantReason||wantNext||wantFull||reasoning)return aiNeeded([]);
+  const ata=ql.match(/ata\s*(\d{2})/);
+  if(ata)return qTable(lastItems.filter(it=>ataMaj(it.ata)===ata[1].padStart(2,'0')),'ATA '+ata[1]+' '+ataName(ata[1]));
+  const terms=ql.replace(/[^a-z0-9 \-]/g,' ').split(/\s+/).filter(w=>w.length>=4&&!STOP.has(w));
+  if(terms.length){const hits=lastItems.filter(it=>{const blob=((it.comp||'')+' '+(it.pnoff||'')+' '+(it.snoff||'')+' '+(it.defectdesc||'')+' '+(it.reason||'')+' '+(it.ref||'')).toLowerCase();return terms.some(t=>blob.includes(t));});
+    if(hits.length===1){chatSubject=hits[0];return fullCheck(hits[0]);}
+    if(hits.length>1&&hits.length<=10)return qTable(hits,'Matches for "'+esc(terms.join(' '))+'"');
+    if(hits.length>10)return '<div class="muted">Many records match "'+esc(terms.join(' '))+'". Narrow it: a CC number, or a system like "ATA 34".</div>';}
+  return '<div class="muted">I couldn\'t find that in the records. Try a CC number ("CC 53421"), a unit ("weather radar"), a list ("list NFF" / "compare 34 and 31"), or enable the AI (AI key below) for free-form questions.</div>';
+}
+function appendMsg(logId,role,html){const log=document.getElementById(logId);if(!log)return;log.classList.add('has');const d=document.createElement('div');d.className='msg '+(role==='u'?'u':'a');d.innerHTML='<div class="b">'+html+'</div>';log.appendChild(d);log.scrollTop=log.scrollHeight;return d;}
+let chatMode='offline';
+function setMode(m){chatMode=m;const o=document.getElementById('modeOff'),n=document.getElementById('modeOn'),s=document.getElementById('aiSettings');if(o)o.classList.toggle('active',m==='offline');if(n)n.classList.toggle('active',m==='online');if(s)s.style.display=(m==='online')?'block':'none';}
+function clearChat(){chatSubject=null;aiHistory=[];const l=document.getElementById('chatLog');if(l){l.innerHTML='';l.classList.remove('has');}}
+function sendChat(){const q=val('chatQ');if(!q)return;if(!lastR){appendMsg('chatLog','a','Run an analysis first.');return;}appendMsg('chatLog','u',esc(q));const e=document.getElementById('chatQ');if(e)e.value='';if(val('aiKey'))aiOnline(q);else appendMsg('chatLog','a',answerQuery(q));}
+function analysisContext(){
+  if(!lastR)return 'Run an analysis first.';
+  const lines=lastItems.map(it=>`CC ${it.ref||'-'} | ${it.ac||'-'} | ${it.date||'-'} | ATA ${it.ata||'-'} ${ataName(it.ata)} | ${it.comp||'-'} | P/N ${it.pnoff||'-'} S/N ${it.snoff||'-'} | defect: ${it.defectdesc||it.reason||'-'} | finding: ${it.finding||it.shop||'-'} | verdict: ${it._v||'-'}`);
+  let s=`FOKKER 50 COMPONENT-REMOVAL ANALYSIS CONTEXT\nTotals: ${lastItems.length} removals · ${lastR.nConfirmed||0} confirmed · ${lastR.nUnnec||0} unnecessary · ${lastR.nUnconf||0} unconfirmed · ${lastR.nServ||0} serviceable.\n\nRecords:\n${lines.join('\n')}`;
+  if(lastR.chains&&lastR.chains.length)s+='\n\nFault-resolution chains (last item resolved the symptom):\n'+lastR.chains.map(ch=>ch.map(x=>x.comp+' (CC '+(x.ref||'-')+', '+x.date+')').join(' -> ')).join('\n');
+  if(refDocs&&refDocs.trim())s+='\n\nREFERENCE MANUAL EXTRACTS (AMM/IPC/FIM from MyFokkerFleet):\n"""\n'+refDocs.trim()+'\n"""';
+  return s;
+}
+function copyContext(){const t=analysisContext();const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(e){}document.body.removeChild(ta);alert('Analysis context copied — paste it into your Microsoft Copilot chat and ask away.');}
+function saveAI(){try{localStorage.setItem('f50ai',JSON.stringify({prov:val('aiProv'),model:val('aiModel'),base:val('aiBase'),ver:val('aiVer')}));}catch(e){}}
+function loadAI(){try{const d=JSON.parse(localStorage.getItem('f50ai')||'{}');const s=(id,v)=>{const e=document.getElementById(id);if(e&&v)e.value=v;};s('aiProv',d.prov);s('aiModel',d.model);s('aiBase',d.base);s('aiVer',d.ver);}catch(e){}}
+let aiHistory=[];
+async function aiOnline(q){
+  const key=val('aiKey'),prov=val('aiProv'),model=val('aiModel'),base=val('aiBase')||'https://api.openai.com/v1';
+  if(!key){appendMsg('chatLog','a','Online AI needs your own API key — open the settings panel above and paste it (one time). Meanwhile, here is the offline answer:');appendMsg('chatLog','a',answerQuery(q));return;}
+  aiHistory.push({role:'user',content:q});saveAI();
+  const ph=appendMsg('chatLog','a','<i>Thinking…</i>');
+  const setReply=t=>{if(ph&&ph.querySelector('.b'))ph.querySelector('.b').textContent=t;const l=document.getElementById('chatLog');if(l)l.scrollTop=l.scrollHeight;};
+  const sys='You are a Fokker 50 reliability engineer assistant. Use the ANALYSIS CONTEXT below as your primary source and cross-check it thoroughly. If something is not in it, say so. Be concise and specific, and reference CC numbers.';
+  const ctx=analysisContext();
+  try{
+    let reply='';
+    if(prov==='anthropic'){
+      const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','content-type':'application/json'},body:JSON.stringify({model:model||'claude-3-5-sonnet-20241022',max_tokens:1024,system:sys+'\n\nANALYSIS CONTEXT:\n'+ctx,messages:aiHistory})});
+      const d=await r.json();reply=(d.content&&d.content[0]&&d.content[0].text)||('Error: '+JSON.stringify(d).slice(0,400));
+    }else if(prov==='azure'){
+      const ver=val('aiVer')||'2024-06-01';
+      const url=base.replace(/\/$/,'')+'/openai/deployments/'+encodeURIComponent(model||'gpt-4o')+'/chat/completions?api-version='+encodeURIComponent(ver);
+      const r=await fetch(url,{method:'POST',headers:{'api-key':key,'content-type':'application/json'},body:JSON.stringify({messages:[{role:'system',content:sys+'\n\nANALYSIS CONTEXT:\n'+ctx}].concat(aiHistory),max_tokens:1024})});
+      const d=await r.json();reply=(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||('Error: '+JSON.stringify(d).slice(0,500));
+    }else{
+      const r=await fetch(base.replace(/\/$/,'')+'/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+key,'content-type':'application/json'},body:JSON.stringify({model:model||'gpt-4o-mini',messages:[{role:'system',content:sys+'\n\nANALYSIS CONTEXT:\n'+ctx}].concat(aiHistory)})});
+      const d=await r.json();reply=(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||('Error: '+JSON.stringify(d).slice(0,400));
+    }
+    aiHistory.push({role:'assistant',content:reply});setReply(reply);
+  }catch(err){setReply('Request failed: '+err.message+'. The provider may block browser requests — switch to Offline mode or use Copy-to-Copilot.');}
+}
+
+/* ---------- reference documents (whole-analysis) ---------- */
+let refDocs="";
+function setRef(v){refDocs=v;try{localStorage.setItem('f50ref',v);}catch(e){}}
+function loadRef(){try{const d=localStorage.getItem('f50ref');if(d)refDocs=d;}catch(e){}}
+async function attachRefPDF(inp){const files=[...inp.files];const box=document.getElementById('refBox');
+  for(const f of files){try{const t=await extractText(f);refDocs=(refDocs?refDocs+'\n\n':'')+'['+f.name+']\n'+t;}catch(e){}}
+  setRef(refDocs);if(box)box.value=refDocs;inp.value='';}
+
+/* ---------- per-item AMM/IPC/FIM deep-check ---------- */
+let docStore={};
+function saveDocs(){try{localStorage.setItem('f50docs',JSON.stringify(docStore));}catch(e){}}
+function loadDocs(){try{const d=localStorage.getItem('f50docs');if(d)docStore=JSON.parse(d);}catch(e){}}
+function dkey(it){return it.ref?('cc:'+it.ref):('ri:'+it._ri);}
+function cssId(k){return k.replace(/[^a-z0-9]/gi,'_');}
+function findRec(key){if(key.indexOf('cc:')===0){const ref=key.slice(3);return rows.find(r=>r.ref===ref)||{};}return rows[+key.slice(3)]||{};}
+function setDocType(key,v){docStore[key]=docStore[key]||{};docStore[key].type=v;saveDocs();}
+function setDocText(key,v){docStore[key]=docStore[key]||{};docStore[key].text=v;saveDocs();}
+async function attachDocPDF(key,inp){const f=inp.files[0];if(!f)return;
+  try{const t=await extractText(f);const cur=(docStore[key]&&docStore[key].text)||'';const nt=(cur?cur+'\n\n':'')+t;setDocText(key,nt);
+    const ta=document.getElementById('dx_'+cssId(key));if(ta)ta.value=nt;}catch(e){alert('Could not read PDF: '+e.message);}
+  inp.value='';}
+function docPanel(it){
+  const key=dkey(it),id=cssId(key),d=docStore[key]||{};
+  const has=d.text?' ✓ detail attached':'';
+  const types=['AMM','IPC','FIM','TSSM','WM','CMM'].map(o=>`<option ${d.type===o?'selected':''}>${o}</option>`).join('');
+  return `<details class="docpanel"${d.text?' open':''}><summary>📎 Attach AMM / IPC / FIM detail &amp; build Copilot deep-check${has}</summary>
+    <div class="docbody">
+      <div class="row" style="margin-bottom:6px">
+        <div class="fld"><label>Manual</label><select id="dt_${id}" onchange="setDocType('${key}',this.value)">${types}</select></div>
+        <div class="fld"><label>&nbsp;</label><button class="ghost" onclick="document.getElementById('df_${id}').click()">Attach PDF page</button>
+        <input type="file" id="df_${id}" accept=".pdf" style="display:none" onchange="attachDocPDF('${key}',this)"></div>
+      </div>
+      <label>Paste the AMM / IPC / FIM / TSSM text from MyFokkerFleet for this component / ATA</label>
+      <textarea id="dx_${id}" class="prompt" style="height:110px" oninput="setDocText('${key}',this.value)" placeholder="Paste the parts list, or the fault-isolation steps for this defect...">${esc(d.text||'')}</textarea>
+      <div style="margin-top:6px"><button onclick="buildDeepPrompt('${key}')">Build Copilot deep-check prompt</button>
+      <button class="ghost" onclick="copyDeep('${key}')">Copy</button></div>
+      <textarea id="dp_${id}" class="prompt" style="height:170px;display:none;margin-top:6px" readonly></textarea>
+      <div class="markbox">
+        <label>If your cross-check confirms this was <b>removed by mistake</b>, note WHY (the conclusion), then confirm — it is added to the register below.</label>
+        <textarea id="wy_${id}" class="prompt" style="height:58px" placeholder="e.g. NFF at shop; per FIM 34-26 root cause was the ARINC bus, display was serviceable">${esc((reg[key]&&reg[key].why)||'')}</textarea>
+        <div style="margin-top:6px"><button onclick="markUnnec('${key}')" style="background:#7a2330">✗ Confirm removed-by-mistake</button>
+        <button class="ghost" onclick="unmarkUnnec('${key}')">Unmark</button>
+        <span id="st_${id}" class="badge ${reg[key]?'b-bad':''}">${reg[key]?'✓ in register':''}</span></div>
+      </div>
+    </div></details>`;
+}
+function buildDeepPrompt(key){
+  const r=findRec(key),d=docStore[key]||{};
+  if(!d.text||!d.text.trim()){alert('Paste or attach the AMM/IPC/FIM text for this item first.');return;}
+  const p=`You are a Fokker 50 reliability engineer. Decide whether this single component removal was NECESSARY or UNNECESSARY, using ONLY the official manual extract provided plus the record. Do not invent procedure steps not present in the extract.
+
+REMOVAL RECORD
+Aircraft: ${r.ac||'-'}    ATA: ${r.ata||'-'} ${ataName(r.ata)}
+Component removed: ${r.comp||'-'}   P/N off ${r.pnoff||'-'} / S/N off ${r.snoff||'-'}   (replaced with P/N ${r.pnon||'-'} / S/N ${r.snon||'-'})
+Position: ${r.pos||'-'}
+Reported defect ${r.defectno||''}: ${r.defectdesc||'-'}
+Removal reason: ${r.reason||'-'}    Shop finding: ${r.shop||'NONE RECORDED'}
+Date: ${r.date||'-'}    CC: ${r.ref||'-'}
+
+MANUAL EXTRACT (${d.type||'AMM/IPC/FIM'} — from MyFokkerFleet Gateway)
+"""
+${d.text.trim()}
+"""
+
+Answer these, concisely:
+1. Per the IPC, is the removed P/N part of the system implicated by this defect? List any sibling LRUs in the same circuit/ATA that could produce the same symptom.
+2. Per the FIM/TSSM fault-isolation procedure in the extract, what was the correct first action for this defect? Was the removed component that first step, or was it taken out of sequence / in parallel with other removals?
+3. Considering the shop finding, give a clear VERDICT: NECESSARY or UNNECESSARY, with the reason.
+4. If UNNECESSARY: state what should have been done instead, and estimate the avoidable cost (labour hours + shop test fee + downtime risk).`;
+  const ta=document.getElementById('dp_'+cssId(key));if(ta){ta.value=p;ta.style.display='block';}
+}
+function copyDeep(key){const ta=document.getElementById('dp_'+cssId(key));if(!ta||!ta.value){buildDeepPrompt(key);}const t=document.getElementById('dp_'+cssId(key));if(t&&t.value){t.style.display='block';t.select();document.execCommand('copy');alert('Deep-check prompt copied — paste into Microsoft Copilot.');}}
+
+/* ---------- confirmed unnecessary register ---------- */
+let reg={};
+function saveReg(){try{localStorage.setItem('f50reg',JSON.stringify(reg));}catch(e){}}
+function loadReg(){try{const d=localStorage.getItem('f50reg');if(d)reg=JSON.parse(d);}catch(e){}}
+function markUnnec(key){
+  const r=findRec(key)||{},id=cssId(key);
+  const ta=document.getElementById('wy_'+id);const why=ta?ta.value.trim():'';
+  if(!why){alert('Note WHY this removal was unnecessary (the cross-check conclusion) before confirming.');return;}
+  reg[key]={ref:r.ref||'',defectno:r.defectno||'',ac:r.ac||'',ata:r.ata||'',comp:r.comp||'',pnoff:r.pnoff||'',snoff:r.snoff||'',reason:r.reason||'',date:r.date||'',why:why,src:'manual'};
+  saveReg();renderRegister();
+  const st=document.getElementById('st_'+id);if(st){st.textContent='✓ in register';st.className='badge b-bad';}
+}
+// auto-register removals the engine flags as Unnecessary (refreshed each analysis; never overrides manually-confirmed entries)
+function autoRegister(events){
+  Object.keys(reg).forEach(k=>{if(reg[k]&&reg[k].src==='auto')delete reg[k];});
+  (events||[]).forEach(ev=>ev.items.forEach(it=>{
+    if(/nnecessary/.test(it._v||'')){
+      const key=it.ref?('cc:'+it.ref):('ri:'+it._ri);
+      if(reg[key]&&reg[key].src==='manual')return;
+      reg[key]={ref:it.ref||'',defectno:it.defectno||'',ac:it.ac||'',ata:it.ata||'',comp:it.comp||'',pnoff:it.pnoff||'',snoff:it.snoff||'',reason:it.reason||'',date:it.date||'',why:it._v,src:'auto'};
+    }
+  }));
+  saveReg();renderRegister();
+}
+function unmarkUnnec(key){delete reg[key];saveReg();renderRegister();const st=document.getElementById('st_'+cssId(key));if(st){st.textContent='';st.className='badge';}}
+function showView(v){
+  const a=document.getElementById('viewAnalyzer'),r=document.getElementById('viewRegister');
+  if(a)a.style.display=(v==='register')?'none':'block';
+  if(r)r.style.display=(v==='register')?'block':'none';
+  const ta=document.getElementById('tabAnalyzer'),tr=document.getElementById('tabRegister');
+  if(ta)ta.classList.toggle('active',v!=='register');
+  if(tr)tr.classList.toggle('active',v==='register');
+}
+function renderRegister(){
+  const body=document.getElementById('regBody');if(!body)return;
+  const entries=Object.entries(reg);
+  const tc=document.getElementById('tabRegCount');if(tc)tc.textContent=entries.length?('('+entries.length+')'):'';
+  const c=document.getElementById('regCount');
+  if(c)c.textContent=entries.length?(entries.length+' removal(s) in the register (auto-flagged + confirmed).'):'Empty — the engine auto-adds any removal it flags as Unnecessary when you run analysis. That requires an NFF or confirmed-elsewhere finding; if your CCs have no shop finding set, nothing is proven unnecessary yet. Set the Finding field (or Import shop findings), run analysis, and proven-unnecessary removals appear here automatically. You can also confirm any flagged item manually.';
+  body.innerHTML=entries.map(([k,e])=>`<tr><td><b>${esc(e.ref)}</b></td><td>${esc(e.defectno)||'—'}</td><td>${esc(e.ac)}</td><td>${esc(e.ata)} <span class="muted">${esc(ataName(e.ata))}</span></td><td>${esc(e.comp)}</td><td class="tag">${esc(e.pnoff)||'—'}</td><td class="tag">${esc(e.snoff)||'—'}</td><td>${esc(e.reason)||'—'}</td><td>${esc(e.why)}</td><td>${esc(e.date)}</td><td>${e.src==='manual'?'<span class="badge b-info">confirmed</span>':'<span class="badge b-bad">auto-flagged</span>'}</td><td class="no-print"><button class="ghost" style="padding:3px 8px" onclick="unmarkUnnec('${k}')">remove</button></td></tr>`).join('');
+}
+function exportRegister(){
+  const head=["CC_no","Defect_no","A/C","ATA","System","Component","PN_off","SN_off","Removal_reason","Why_unnecessary","Date"];
+  const lines=[head.join(",")];
+  Object.values(reg).forEach(e=>lines.push([e.ref,e.defectno,e.ac,e.ata,ataName(e.ata),e.comp,e.pnoff,e.snoff,e.reason,e.why,e.date].map(csvCell).join(",")));
+  dl(lines.join("\n"),"unnecessary_removals_register.csv");
+}
+
+/* ---------- sample ---------- */
+function loadSample(){
+  rows=[
+    {ac:"SE-MFP",date:"2026-03-26",ata:"34-21",comp:"REF UNIT, ATTITUDE AND HEADING (AHRS)",pnoff:"460800-33-31",snoff:"1386",pnon:"460800-33-31",snon:"1176",pos:"FIN 150",defectno:"DE-142107",reason:"SNAG",defectdesc:"L/H ATT fail on PFD & ND on short final",type:"Unscheduled",fh:"4157",cy:"",shop:"L/H AHRS replaced (no shop finding recorded)",ref:"53235",ammref:"AMM 34-21-01-400-814-A"},
+    {ac:"SE-MFP",date:"2026-04-15",ata:"34-26",comp:"GENERATOR, SYMBOL",pnoff:"3614335-1004",snoff:"3198",pnon:"3614335-1004",snon:"3289",pos:"FIN 244",defectno:"DE-142234",reason:"SNAG",defectdesc:"ND RH intermittent flickering",type:"Unscheduled",fh:"2277",cy:"",shop:"RH SG replaced after confirmed faulty",finding:"Confirmed failure",ref:"53280",ammref:"AMM 34-26-02-400-814-A"},
+    {ac:"SE-MFP",date:"2026-05-05",ata:"34-26",comp:"DISPLAY, ELECTRONIC (EFIS)",pnoff:"8095351-1004",snoff:"3001",pnon:"8095351-1004",snon:"3162",pos:"FIN 213",defectno:"DE-142372",reason:"SNAG",defectdesc:"Weather radar map not displayed properly on L/H ND",type:"Unscheduled",fh:"14247",cy:"",shop:"EFIS display replaced (no shop finding recorded)",ref:"53317",ammref:"AMM 34-26-01-400-814-B"},
+    {ac:"SE-MFP",date:"2026-05-09",ata:"31-31",comp:"SSFDR (Flight Data Recorder)",pnoff:"980-4120DXUN",snoff:"5691",pnon:"",snon:"",pos:"FIN 313",defectno:"DE-142405",reason:"SNAG",defectdesc:"Flight recorder fault now and then",type:"Unscheduled",fh:"792",cy:"",shop:"FDR replaced (no shop finding recorded)",ref:"53332",ammref:"AMM 31-31-01-400-814-A"},
+    {ac:"SE-MFP",date:"2026-05-09",ata:"31-31",comp:"SSFDR (Flight Data Recorder)",pnoff:"",snoff:"",pnon:"980-4120DXUN",snon:"10210",pos:"FIN 313",defectno:"",reason:"Re-installation (no defect recorded)",defectdesc:"FDR re-fit, no defect recorded",type:"Unscheduled",fh:"",cy:"",shop:"",ref:"53340",ammref:"AMM 31-31-01"},
+    {ac:"SE-MFP",date:"2026-05-09",ata:"34-54",comp:"ATC CONTROL PANEL MOD S",pnoff:"G7490-52",snoff:"1260",pnon:"G7490-52",snon:"1329",pos:"FIN 219",defectno:"DE-142415",reason:"SNAG",defectdesc:"Transponder #1 & #2 working now and then on GND",type:"Unscheduled",fh:"2954",cy:"",shop:"ATC control panel replaced, op test SATIS (no shop finding)",ref:"53336",ammref:"AMM 34-54-02-400-814-C"},
+    {ac:"SE-MFP",date:"2026-04-20",ata:"23-12",comp:"VHF COMM TRANSCEIVER",pnoff:"622-1234-001",snoff:"7781",pnon:"622-1234-001",snon:"7790",pos:"No1",defectno:"DE-142250",reason:"Removed in serviceable (SV) condition for fleet swap",defectdesc:"Unit serviceable - removed for aircraft modification embodiment",type:"Serviceable",fh:"8800",cy:"",shop:"Returned serviceable to store",finding:"Serviceable / within limits",ref:"53300",ammref:""},
+    {ac:"SE-MFP",date:"2026-04-25",ata:"22-11",comp:"AUTOPILOT COMPUTER",pnoff:"4015-AP",snoff:"A551",pnon:"4015-AP",snon:"A560",pos:"No1",defectno:"DE-142290",reason:"Removed for troubleshooting",defectdesc:"AP disconnects intermittently, cause unknown - removed for troubleshoot",type:"Troubleshooting",fh:"6200",cy:"",shop:"Tested NFF at shop",finding:"No Fault Found (NFF)",ref:"53305",ammref:""},
+    {ac:"SE-MFP",date:"2026-05-12",ata:"34-43",comp:"WEATHER RADAR R/T UNIT",pnoff:"",snoff:"",pnon:"",snon:"",pos:"WXR",defectno:"",reason:"Fail on fit",defectdesc:"Replacement WXR unit U/S on installation, 0 FH",type:"Unscheduled",fh:"0",cy:"",shop:"FAIL ON FIT at 0 FH",ref:"RO662063",ammref:""},
+    {ac:"SE-MFP",date:"2026-05-12",ata:"34-43",comp:"WEATHER RADAR R/T UNIT",pnoff:"",snoff:"",pnon:"",snon:"",pos:"WXR",defectno:"",reason:"Fail on fit",defectdesc:"2nd replacement WXR unit U/S on installation, 0 FH",type:"Unscheduled",fh:"0",cy:"",shop:"FAIL ON FIT at 0 FH",ref:"RO662064",ammref:""},
+    {ac:"SE-MFP",date:"2026-05-22",ata:"34-43",comp:"WEATHER RADAR R/T UNIT",pnoff:"822-0299-001",snoff:"5510",pnon:"822-0299-001",snon:"5533",pos:"WXR",defectno:"DE-142480",reason:"SNAG",defectdesc:"Weather radar map not displayed properly on L/H ND",type:"Unscheduled",fh:"15200",cy:"",shop:"WXR R/T confirmed faulty - magnetron",finding:"Confirmed failure",ref:"53350",ammref:"AMM 34-43-01"},
+  ];
+  rows=rows.map(r=>Object.assign(blankRow(),r));render();save();
+}
+
+/* ---------- init: start fresh each session ---------- */
+loadReg();
+// auto-flagged register entries are per-run; keep only the manually-confirmed ones as the standing tracker
+Object.keys(reg).forEach(k=>{if(reg[k]&&reg[k].src==='auto')delete reg[k];});
+saveReg();
+// fresh removal records each session, but KEEP the reference library (AMM/IPC) and confirmed register
+try{localStorage.removeItem('f50rows');localStorage.removeItem('f50docs');}catch(e){}
+docStore={};
+loadRef();
+rows=[blankRow()];
+render();
+renderRegister();
+loadAI();
+(function(){const rb=document.getElementById('refBox');if(rb)rb.value=refDocs;})();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# scratch / test artifacts (not part of the app)
+t.js
+test_parser.js
+*.log
+*.tmp
+
+# data exports
+*_export.csv
+unnecessary_removals_register.csv
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
